@@ -205,7 +205,7 @@ test_that("special comments don't start a one_or_hanging block", {
   )
 })
 
-test_that("default_style = 'one_or_hanging' works across expressions", { # nofuzz: assignment
+test_that("default_style = 'one_or_hanging' works across expressions", { # nofuzz: assignment comment_injection
   linter <- comment_spacing_linter(default_style = "one_or_hanging")
 
   expect_no_lint(
