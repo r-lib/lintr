@@ -18,6 +18,9 @@ test_that("comment_spacing_linter skips allowed usages", {
   expect_no_lint("##########", linter)
   # '#' inside a string is not a comment
   expect_no_lint("x <- '#comment'", linter)
+  # trailing whitespace is not text
+  expect_no_lint("#\t", linter)
+  expect_no_lint("x <- 1", linter)
 })
 
 test_that("comment_spacing_linter skips special comments", {
@@ -48,7 +51,11 @@ test_that("comment_spacing_linter blocks disallowed usages", {
   expect_lint("##comment", lint_msg("##"), linter)
   expect_lint("#'@param x A number.", lint_msg("#'"), linter)
   expect_lint("#'#comment", lint_msg("#'"), linter)
-  # only a shebang on the first line is exempt
+  # the marker takes at most one ' or *
+  expect_lint("#'*italic*", lint_msg("#'"), linter)
+  # a single < is not xaringan's highlight marker
+  expect_lint("#<comment", lint_msg("#"), linter)
+  # only a shebang at the start of the first line is exempt
   expect_lint(
     trim_some("
       x <- 1
@@ -57,6 +64,7 @@ test_that("comment_spacing_linter blocks disallowed usages", {
     list(lint_msg("#"), line_number = 2L),
     linter
   )
+  expect_lint(" #!/usr/bin/env Rscript", list(lint_msg("#"), line_number = 1L, column_number = 2L), linter)
 })
 
 test_that("lints vectorize", {
@@ -74,6 +82,19 @@ test_that("lints vectorize", {
       list(lint_msg("##"), line_number = 5L)
     ),
     comment_spacing_linter()
+  )
+  expect_lint(
+    trim_some("
+      #comment
+      #  comment
+      #' @export
+    "),
+    list(
+      list(lint_msg("#"), line_number = 1L),
+      list(lint_msg_one("#"), line_number = 2L),
+      list(lint_msg_none("#'"), line_number = 3L)
+    ),
+    comment_spacing_linter(default_style = "one", overrides = list(none = "#'"))
   )
 })
 
@@ -155,7 +176,36 @@ test_that("one_or_hanging allows more spaces only to continue the comment above"
   )
 })
 
-test_that("default_style = 'one_or_hanging' works across expressions", {
+test_that("special comments don't start a one_or_hanging block", {
+  linter <- comment_spacing_linter(default_style = "one_or_hanging")
+
+  expect_lint(
+    trim_some("
+      #!/usr/bin/env Rscript
+      #   comment
+    "),
+    list(lint_msg_one("#"), line_number = 2L),
+    linter
+  )
+  expect_lint(
+    trim_some("
+      #| echo: false
+      #   comment
+    "),
+    list(lint_msg_one("#"), line_number = 2L),
+    linter
+  )
+  expect_lint(
+    trim_some("
+      #+ chunk-label
+      #   comment
+    "),
+    list(lint_msg_one("#"), line_number = 2L),
+    linter
+  )
+})
+
+test_that("default_style = 'one_or_hanging' works across expressions", { # nofuzz: assignment
   linter <- comment_spacing_linter(default_style = "one_or_hanging")
 
   expect_no_lint(
@@ -191,7 +241,15 @@ test_that("overrides = list(any = ...) works", {
   linter <- comment_spacing_linter(overrides = list(any = "#'"))
 
   expect_no_lint("#'@export", linter)
+  expect_no_lint("#'*italic*", linter)
+  expect_no_lint("#'**bold**", linter)
+  expect_no_lint("#''quoted'", linter)
   expect_no_lint("#'  @export", comment_spacing_linter(default_style = "one", overrides = list(any = "#'")))
+  # several markers in one element
+  linter <- comment_spacing_linter(overrides = list(any = c("#'", "#*")))
+  expect_no_lint("#'@export", linter)
+  expect_no_lint("#*@get /echo", linter)
+  expect_lint("#comment", lint_msg("#"), linter)
   # markers match exactly
   expect_lint("##'@export", lint_msg("##'"), linter)
   expect_lint("#comment", lint_msg("#"), linter)
@@ -199,9 +257,13 @@ test_that("overrides = list(any = ...) works", {
 
 test_that("arguments are validated", {
   expect_error(comment_spacing_linter(default_style = "none"), "should be one of")
+  # an empty list is no overrides
+  expect_lint("#comment", lint_msg("#"), comment_spacing_linter(overrides = list()))
   expect_error(comment_spacing_linter(overrides = c(any = "#'")), "must be a named list")
   expect_error(comment_spacing_linter(overrides = list("#'")), "must be a named list")
   expect_error(comment_spacing_linter(overrides = list(hanging = "#'")), "must be one of")
+  expect_error(comment_spacing_linter(overrides = list(any = list(c("#", "##")))), "character")
   expect_error(comment_spacing_linter(overrides = list(any = "'")), "Unknown comment marker")
+  expect_error(comment_spacing_linter(overrides = list(any = "#'*'*")), "Unknown comment marker")
   expect_error(comment_spacing_linter(overrides = list(one = "#'", any = "#'")), "given more than once")
 })
