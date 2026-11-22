@@ -39,6 +39,22 @@
 #'   linters = comment_spacing_linter(default_style = "one")
 #' )
 #'
+#' lint(
+#'   text = "#'@export",
+#'   linters = comment_spacing_linter()
+#' )
+#'
+#' code <- paste(
+#'   "#' @param x A number,",
+#'   "#'   or a string.",
+#'   sep = "\n"
+#' )
+#' writeLines(code)
+#' lint(
+#'   text = code,
+#'   linters = comment_spacing_linter(default_style = "one")
+#' )
+#'
 #' # okay
 #' lint(
 #'   text = "# comment",
@@ -60,9 +76,15 @@
 #'   linters = comment_spacing_linter(overrides = list(any = "#'"))
 #' )
 #'
+#' code <- paste(
+#'   "#' @param x A number,",
+#'   "#'   or a string.",
+#'   sep = "\n"
+#' )
+#' writeLines(code)
 #' lint(
-#'   text = "#' @param x A number,\n#'   or a string.",
-#'   linters = comment_spacing_linter(overrides = list(one_or_hanging = "#'"))
+#'   text = code,
+#'   linters = comment_spacing_linter(default_style = "one_or_hanging")
 #' )
 #'
 #' @evalRd rd_tags("comment_spacing_linter")
@@ -74,7 +96,9 @@ comment_spacing_linter <- function(default_style = c("one_or_more", "one", "one_
   default_style <- match.arg(default_style)
   validate_comment_overrides(overrides)
   marker_styles <- resolve_comment_styles(overrides)
-  comment_regex <- "^(?<marker>#++['*]*+)(?<spaces> *)(?<text>.*)$"
+  # at most one ' or *, so that e.g. #'*italic* has the marker #'
+  comment_regex <- "^(?<marker>#++['*]?+)(?<spaces> *)(?<text>.*)$"
+  needs_hanging <- "one_or_hanging" %in% c(default_style, marker_styles)
 
   # spaces allowed after the marker, by style
   min_spaces <- c(one_or_more = 1L, one = 1L, one_or_hanging = 1L, none = 0L, any = 0L)
@@ -91,24 +115,30 @@ comment_spacing_linter <- function(default_style = c("one_or_more", "one", "one_
     xml <- source_expression$full_xml_parsed_content
 
     comment_expr <- xml_find_all_(xml, "//COMMENT")
+    if (length(comment_expr) == 0L) {
+      return(list())
+    }
     comment_text <- xml_text(comment_expr)
     line1 <- as.integer(xml_attr_(comment_expr, "line1"))
     col1 <- as.integer(xml_attr_(comment_expr, "col1"))
 
     is_shebang <- startsWith(comment_text, "#!") & line1 == 1L & col1 == 1L
-    is_special <- is_shebang | grepl("^#[-+|<>]", comment_text)
+    is_special <- is_shebang | grepl("^#([-+|>]|<<)", comment_text)
     comment_parts <- re_matches(comment_text, comment_regex)
     marker <- comment_parts$marker
     n_spaces <- nchar(comment_parts$spaces)
-    has_text <- nzchar(comment_parts$text)
+    has_text <- grepl("\\S", comment_parts$text)
 
     style <- marker_styles[marker]
     style[is.na(style)] <- default_style
 
-    comment_position <- paste(line1, col1, marker)
-    is_continuation <- paste(line1 - 1L, col1, marker) %in% comment_position
     max_allowed <- max_spaces[style]
-    max_allowed[style == "one_or_hanging" & is_continuation] <- Inf
+    if (needs_hanging) {
+      # special comments don't start a block that later lines can continue
+      comment_position <- paste(line1, col1, marker)[!is_special]
+      is_continuation <- paste(line1 - 1L, col1, marker) %in% comment_position
+      max_allowed[style == "one_or_hanging" & is_continuation] <- Inf
+    }
 
     problem <- rep(NA_character_, length(comment_text))
     problem[n_spaces < min_spaces[style]] <- "missing"
@@ -128,12 +158,12 @@ comment_spacing_linter <- function(default_style = c("one_or_more", "one", "one_
 
 # style for each comment marker given in overrides, named by the marker
 resolve_comment_styles <- function(overrides) {
-  if (is.null(overrides)) {
+  if (length(overrides) == 0L) {
     return(character())
   }
   markers <- unlist(overrides, use.names = FALSE)
   styles <- rep(names(overrides), lengths(overrides))
-  invalid_markers <- markers[!grepl("^#+['*]*$", markers)]
+  invalid_markers <- markers[!grepl("^#+['*]?$", markers)]
   if (length(invalid_markers) > 0L) {
     cli_abort("Unknown comment marker {.val {invalid_markers}} in {.arg overrides}.")
   }
@@ -151,6 +181,9 @@ validate_comment_overrides <- function(overrides) {
   }
   if (!is.list(overrides) || !all(nzchar(names2(overrides)))) {
     cli_abort("{.arg overrides} must be a named list.")
+  }
+  if (!all(vapply(overrides, is.character, logical(1L)))) {
+    cli_abort("Each element of {.arg overrides} must be a character vector.")
   }
   # "none" (no space after the marker) has no known use case
   valid_styles <- c("one_or_more", "one", "one_or_hanging", "none", "any")

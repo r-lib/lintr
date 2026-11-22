@@ -52,6 +52,22 @@ lint(
   linters = comment_spacing_linter(default_style = "one")
 )
 
+lint(
+  text = "#'@export",
+  linters = comment_spacing_linter()
+)
+
+code <- paste(
+  "#' @param x A number,",
+  "#'   or a string.",
+  sep = "\n"
+)
+writeLines(code)
+lint(
+  text = code,
+  linters = comment_spacing_linter(default_style = "one")
+)
+
 # okay
 lint(
   text = "# comment",
@@ -73,9 +89,15 @@ lint(
   linters = comment_spacing_linter(overrides = list(any = "#'"))
 )
 
+code <- paste(
+  "#' @param x A number,",
+  "#'   or a string.",
+  sep = "\n"
+)
+writeLines(code)
 lint(
-  text = "#' @param x A number,\n#'   or a string.",
-  linters = comment_spacing_linter(overrides = list(one_or_hanging = "#'"))
+  text = code,
+  linters = comment_spacing_linter(default_style = "one_or_hanging")
 )
 
 }
