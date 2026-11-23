@@ -1,6 +1,9 @@
 lint_msg <- function(marker) rex::rex("Put a space after the comment marker `", marker, "`.")
 lint_msg_one <- function(marker) rex::rex("Put only one space after the comment marker `", marker, "`.")
-lint_msg_none <- function(marker) rex::rex("Remove the space after the comment marker `", marker, "`.")
+lint_msg_none <- function(marker) rex::rex("Remove the whitespace after the comment marker `", marker, "`.")
+lint_msg_replace <- function(marker) {
+  rex::rex("Replace the whitespace after the comment marker `", marker, "` with one space.")
+}
 
 test_that("comment_spacing_linter skips allowed usages", {
   linter <- comment_spacing_linter()
@@ -112,6 +115,8 @@ test_that("default_style = 'one' requires exactly one space", {
   expect_lint("#'  @param x A number.", lint_msg_one("#'"), linter)
   # a missing space is still reported as such
   expect_lint("#comment", lint_msg("#"), linter)
+  # trailing spaces after a bare marker are not text
+  expect_no_lint("#  ", linter)
 })
 
 test_that("overrides = list(one = ...) and list(one_or_more = ...) work", {
@@ -172,6 +177,15 @@ test_that("one_or_hanging allows more spaces only to continue the comment above"
       #'   or a string.
     "),
     list(lint_msg_one("#'"), line_number = 2L),
+    linter
+  )
+  # a continuation still needs its space
+  expect_lint(
+    trim_some("
+      #' @param x A number,
+      #'or a string.
+    "),
+    list(lint_msg("#'"), line_number = 2L),
     linter
   )
 })
@@ -245,14 +259,40 @@ test_that("overrides = list(any = ...) works", {
   expect_no_lint("#'**bold**", linter)
   expect_no_lint("#''quoted'", linter)
   expect_no_lint("#'  @export", comment_spacing_linter(default_style = "one", overrides = list(any = "#'")))
+  # markers match exactly
+  expect_lint("##'@export", lint_msg("##'"), linter)
+  expect_lint("#comment", lint_msg("#"), linter)
   # several markers in one element
   linter <- comment_spacing_linter(overrides = list(any = c("#'", "#*")))
   expect_no_lint("#'@export", linter)
   expect_no_lint("#*@get /echo", linter)
   expect_lint("#comment", lint_msg("#"), linter)
-  # markers match exactly
-  expect_lint("##'@export", lint_msg("##'"), linter)
-  expect_lint("#comment", lint_msg("#"), linter)
+})
+
+test_that("tabs count as extra whitespace, not as the space", {
+  expect_lint("#\tcomment", lint_msg("#"), comment_spacing_linter())
+  expect_lint("# \tcomment", lint_msg_one("#"), comment_spacing_linter(default_style = "one"))
+  expect_lint("# \tcomment", lint_msg_one("#"), comment_spacing_linter(default_style = "one_or_hanging"))
+  expect_lint("#\tcomment", lint_msg_none("#"), comment_spacing_linter(overrides = list(none = "#")))
+  expect_lint("#\t comment", lint_msg_none("#"), comment_spacing_linter(overrides = list(none = "#")))
+})
+
+test_that("whitespace that is both missing the space and too long is reported once", {
+  expect_lint("#\t\tcomment", lint_msg_replace("#"), comment_spacing_linter(default_style = "one"))
+  expect_lint("#\t comment", lint_msg_replace("#"), comment_spacing_linter(default_style = "one"))
+  # at the start of a one_or_hanging block, but not on a continuation, which allows more whitespace
+  linter <- comment_spacing_linter(default_style = "one_or_hanging")
+  expect_lint("#\t\tcomment", lint_msg_replace("#"), linter)
+  expect_lint(
+    trim_some("
+      # first
+      #\t\tcontinued
+    "),
+    list(lint_msg("#"), line_number = 2L),
+    linter
+  )
+  # one_or_more allows any amount, so only the missing space is reported
+  expect_lint("#\t\tcomment", lint_msg("#"), comment_spacing_linter())
 })
 
 test_that("arguments are validated", {
