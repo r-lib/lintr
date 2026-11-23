@@ -5,9 +5,9 @@
 #' set per marker.
 #'
 #' Comments consisting only of the marker (e.g. `#` or `####`) are not linted,
-#' nor are a shebang on the first line and the special comments used by knitr's
-#' `spin()`, Quarto chunk options, xaringan and printed output (`#+`, `#-`,
-#' `#|`, `#<<` and `#>`).
+#' nor are a shebang on the first line and the special comments used by
+#' [knitr::spin()], Quarto chunk options, \{xaringan\} and printed output (`#+`,
+#' `#-`, `#|`, `#<<` and `#>`).
 #'
 #' @param default_style Spacing style after comment markers not listed in
 #'   `overrides`. `"one_or_more"` (the default) requires at least one space, so
@@ -97,16 +97,18 @@ comment_spacing_linter <- function(default_style = c("one_or_more", "one", "one_
   validate_comment_overrides(overrides)
   marker_styles <- resolve_comment_styles(overrides)
   # at most one ' or *, so that e.g. #'*italic* has the marker #'
-  comment_regex <- "^(?<marker>#++['*]?+)(?<spaces> *)(?<text>.*)$"
+  comment_regex <- "^(?<marker>#++['*]?+)(?<spaces>[ \t]*)(?<text>.*)$"
   needs_hanging <- "one_or_hanging" %in% c(default_style, marker_styles)
 
-  # spaces allowed after the marker, by style
+  # whitespace allowed after the marker, by style; where one is required, it must be a space, not a tab
   min_spaces <- c(one_or_more = 1L, one = 1L, one_or_hanging = 1L, none = 0L, any = 0L)
   max_spaces <- c(one_or_more = Inf, one = 1L, one_or_hanging = 1L, none = 0L, any = Inf)
   lint_messages <- c(
     missing = "Put a space after the comment marker `%s`.",
     extra = "Put only one space after the comment marker `%s`.",
-    unwanted = "Remove the space after the comment marker `%s`."
+    unwanted = "Remove the whitespace after the comment marker `%s`.",
+    # e.g. two tabs under "one": no leading space, and too much whitespace
+    replace = "Replace the whitespace after the comment marker `%s` with one space."
   )
 
   # file level, since a hanging indent continues a comment on the line above,
@@ -127,6 +129,7 @@ comment_spacing_linter <- function(default_style = c("one_or_more", "one", "one_
     comment_parts <- re_matches(comment_text, comment_regex)
     marker <- comment_parts$marker
     n_spaces <- nchar(comment_parts$spaces)
+    starts_with_space <- startsWith(comment_parts$spaces, " ")
     has_text <- grepl("\\S", comment_parts$text)
 
     style <- marker_styles[marker]
@@ -141,9 +144,10 @@ comment_spacing_linter <- function(default_style = c("one_or_more", "one", "one_
     }
 
     problem <- rep(NA_character_, length(comment_text))
-    problem[n_spaces < min_spaces[style]] <- "missing"
     is_over <- n_spaces > max_allowed
     problem[is_over] <- ifelse(max_allowed[is_over] == 0L, "unwanted", "extra")
+    is_missing <- min_spaces[style] > 0L & !starts_with_space
+    problem[is_missing] <- ifelse(is_over[is_missing], "replace", "missing")
     problem[!has_text | is_special] <- NA_character_
 
     is_lint <- !is.na(problem)
@@ -185,7 +189,6 @@ validate_comment_overrides <- function(overrides) {
   if (!all(vapply(overrides, is.character, logical(1L)))) {
     cli_abort("Each element of {.arg overrides} must be a character vector.")
   }
-  # "none" (no space after the marker) has no known use case
   valid_styles <- c("one_or_more", "one", "one_or_hanging", "none", "any")
   invalid_styles <- setdiff(names(overrides), valid_styles)
   if (length(invalid_styles) > 0L) {

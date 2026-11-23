@@ -31,9 +31,9 @@ set per marker.
 }
 \details{
 Comments consisting only of the marker (e.g. \verb{#} or \verb{####}) are not linted,
-nor are a shebang on the first line and the special comments used by knitr's
-\code{spin()}, Quarto chunk options, xaringan and printed output (\verb{#+}, \verb{#-},
-\verb{#|}, \verb{#<<} and \verb{#>}).
+nor are a shebang on the first line and the special comments used by
+\code{\link[knitr:spin]{knitr::spin()}}, Quarto chunk options, \{xaringan\} and printed output (\verb{#+},
+\verb{#-}, \verb{#|}, \verb{#<<} and \verb{#>}).
 }
 \examples{
 # will produce lints
