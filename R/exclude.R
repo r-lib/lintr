@@ -309,9 +309,8 @@ normalize_exclusions <- function(x,
     all_file_names <- unlist(lapply(
       dirs,
       function(dir) {
-        dir_path <- if (is_absolute_path(dir)) dir else file.path(root, dir)
         files <- list.files(
-          path = dir_path,
+          path = dir,
           pattern = pattern,
           recursive = TRUE
         )
@@ -328,10 +327,6 @@ normalize_exclusions <- function(x,
   }
 
   paths <- names(x)
-  # specify relative paths w.r.t. root
-  rel_path <- !is_absolute_path(paths)
-  paths[rel_path] <- file.path(root, paths[rel_path])
-  names(x) <- paths
   x <- x[file.exists(paths)] # remove exclusions for non-existing files
   names(x) <- normalize_path(names(x)) # get full path for remaining files
   x |>

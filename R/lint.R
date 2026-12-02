@@ -752,7 +752,6 @@ gitlab_output <- function(lints, filename = "lintr_results.json") {
               )
             ),
             severity = switch(type,
-              style = "info",
               error = "blocker",
               warning = "major",
               "info"

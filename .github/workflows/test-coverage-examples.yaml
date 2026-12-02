@@ -28,8 +28,6 @@ jobs:
 
       - name: Test example coverage
         run: |
-          options(crayon.enabled = TRUE)
-          library(covr)
           files_to_exclude <- c(
             # examples present but not run
             "R/lint.R",
@@ -58,7 +56,11 @@ jobs:
             commentDontrun = FALSE,
             line_exclusions = files_to_exclude
           )
-          print(coverage)
+          print(coverage, missing = TRUE, n = 20)
+          summary_file <- Sys.getenv("GITHUB_STEP_SUMMARY")
+          if (nzchar(summary_file)) {
+            cat(covr::coverage_to_markdown(coverage), file = summary_file, sep = "\n", append = TRUE)
+          }
           percent_coverage <- as.integer(covr::percent_coverage(coverage))
           threshold <- 90
           cli::cli_rule()

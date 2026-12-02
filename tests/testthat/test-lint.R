@@ -279,6 +279,14 @@ test_that("gitlab_output() writes expected report", {
     ))
   )
 
+  # warning lint -> major severity
+  gitlab_output(lint(text = "x == NA", linters = equals_na_linter()), filename = tmpfile)
+  expect_identical(jsonlite::read_json(tmpfile)[[1L]]$severity, "major")
+
+  # error lint -> blocker severity
+  gitlab_output(lint(text = "x +", linters = infix_spaces_linter()), filename = tmpfile)
+  expect_identical(jsonlite::read_json(tmpfile)[[1L]]$severity, "blocker")
+
   expect_error(gitlab_output(NULL), "must be a <lints> object", fixed = TRUE)
 })
 

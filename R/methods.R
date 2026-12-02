@@ -3,8 +3,7 @@ format.lint <- function(x, ..., width = getOption("lintr.format_width")) {
   color <- switch(x$type,
     warning = cli::col_magenta,
     error = cli::col_red,
-    style = cli::col_blue,
-    cli::style_bold
+    style = cli::col_blue
   )
   emph <- cli::style_bold
 

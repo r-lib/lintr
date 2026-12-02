@@ -25,25 +25,28 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           install-quarto: false
-          extra-packages: any::covr, any::xml2
+          extra-packages: any::covr
           needs: coverage
 
       - name: Test coverage
         run: |
           cov <- covr::package_coverage(
             quiet = FALSE,
-            clean = FALSE,
-            install_path = file.path(normalizePath(Sys.getenv("RUNNER_TEMP"), winslash = "/"), "package")
+            outDir = file.path(normalizePath(Sys.getenv("RUNNER_TEMP"), winslash = "/"), "test-results")
           )
-          print(cov)
-          covr::to_cobertura(cov)
+          print(cov, missing = TRUE)
+          summary_file <- Sys.getenv("GITHUB_STEP_SUMMARY")
+          if (nzchar(summary_file)) {
+            cat(covr::coverage_to_markdown(cov), file = summary_file, sep = "\n", append = TRUE)
+          }
+          covr::lcov(cov)
         shell: Rscript {0}
 
       - uses: codecov/codecov-action@v7
         with:
           # Fail if error if not on PR, or if on PR and token is given
-          fail_ci_if_error: ${{ github.event_name != 'pull_request' || secrets.CODECOV_TOKEN }}
-          files: ./cobertura.xml
+          fail_ci_if_error: ${{ github.event_name != 'pull_request' || secrets.CODECOV_TOKEN != '' }}
+          files: ./lcov.info
           plugins: noop
           disable_search: true
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -52,7 +55,7 @@ jobs:
         if: always()
         run: |
           ## --------------------------------------------------------------------
-          find '${{ runner.temp }}/package' -name 'testthat.Rout*' -exec cat '{}' \; || true
+          find '${{ runner.temp }}/test-results' -name 'testthat.Rout*' -exec cat '{}' \; || true
         shell: bash
 
       - name: Upload test results
@@ -60,4 +63,4 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: coverage-test-failures
-          path: ${{ runner.temp }}/package
+          path: ${{ runner.temp }}/test-results

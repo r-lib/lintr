@@ -48,6 +48,13 @@ test_that("returns the correct linting", {
   expect_lint("fun(''=42)", msg_zero_length_var)
   expect_lint('fun(""=42)', msg_zero_length_var)
   expect_lint('fun(a=1,""=42)', msg_zero_length_var)
+  expect_lint(
+    trim_some("
+      x <- 1
+      ``
+    "),
+    list(msg_zero_length_var, line_number = 2L, column_number = 1L)
+  )
 })
 
 test_that("parse errors whose call is a symbol are reported as lints", {
