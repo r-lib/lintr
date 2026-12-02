@@ -326,7 +326,7 @@ get_imported_symbols <- function(xml, library_lint_hook) {
       getNamespaceExports(pkg),
       error = function(e) {
         lib_paths <- .libPaths() # nolint: undesirable_function_name. .libPaths() is necessary here.
-        lib_noun <- if (length(lib_paths) == 1L) "library" else "libraries"
+        lib_noun <- ngettext(length(lib_paths), "library", "libraries", domain = NA)
         lint_msg <- paste0(
           "Could not find exported symbols for package \"", pkg, "\" in ", lib_noun, " ",
           toString(shQuote(lib_paths)), " (", conditionMessage(e), "). This may lead to false positives."
