@@ -127,7 +127,7 @@ fixed_regex_linter <- function(allow_unescaped = FALSE, check_file_listing = TRU
     ])
   ]
     /following-sibling::expr[
-      STR_CONST and (
+      STR_CONST and not(EQ_SUB) and (
         preceding-sibling::*[not(self::COMMENT)][2]/self::SYMBOL_SUB[text() = 'pattern']
         or (
           position() = 1
@@ -145,7 +145,7 @@ fixed_regex_linter <- function(allow_unescaped = FALSE, check_file_listing = TRU
     ])
   ]
     /following-sibling::expr[
-      STR_CONST and (
+      STR_CONST and not(EQ_SUB) and (
         preceding-sibling::*[not(self::COMMENT)][2]/self::SYMBOL_SUB[text() = 'pattern' or text() = 'split']
         or (
           position() = 2 - count({ in_pipe_cond })
