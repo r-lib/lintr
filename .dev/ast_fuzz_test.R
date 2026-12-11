@@ -101,7 +101,7 @@ for (test_file in list.files("tests/testthat", pattern = "^test-", full.names = 
     comment_txt <- subset(pd, line1 == start_line & token == "COMMENT", select = "text", drop = TRUE)
     # blanket disable means the test cannot be run. this happens e.g. for tests of encoding
     #   that are too complicated to deal with in this GHA.
-    if (comment_txt == "# nofuzz") {
+    if (!startsWith(comment_txt, "# nofuzz:")) {
       test_lines[start_line:end_line] <- ""
     } else {
       deactivated <- get_str(comment_txt)
