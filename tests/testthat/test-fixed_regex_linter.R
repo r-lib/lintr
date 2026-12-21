@@ -417,12 +417,15 @@ test_that("\\< and \\> are only static when they aren't word boundaries", {
   expect_no_lint(R"{grepl('\\<abc', x, perl = use_perl)}", linter)
   expect_no_lint(R"{x |> grepl(pattern = '\\<abc')}", linter)
   expect_no_lint(R"{grepl('\\<abc', x)}", fixed_regex_linter(allow_unescaped = TRUE))
+  # in the default engine, a backslash inside brackets is literal, so '[\\<]' matches '\\' or '<'
+  expect_no_lint(R"{grepl('[\\<]', x)}", linter)
 
   # literal '<' and '>' with perl = TRUE and in {stringr}
   expect_lint(R"{grepl('\\<', x, perl = TRUE)}", rex::rex('Use "<" with fixed = TRUE'), linter)
   expect_lint(R"{sub('_stuff\\>', '', x, perl = T)}", rex::rex('Use "_stuff>" with fixed = TRUE'), linter)
   expect_lint(R"{grepl(pattern = '\\>', perl = TRUE, x)}", lint_msg, linter)
   expect_lint(R"{str_detect(x, '\\<')}", rex::rex('Use stringr::fixed("<") as the pattern'), linter)
+  expect_lint(R"{grepl('[\\<]', x, perl = TRUE)}", rex::rex('Use "<" with fixed = TRUE'), linter)
 
   # an escaped backslash followed by '<' is static in any engine
   expect_lint(R"{grepl('\\\\<', x)}", rex::rex(R"(Use "\\<" with fixed = TRUE)"), linter)
