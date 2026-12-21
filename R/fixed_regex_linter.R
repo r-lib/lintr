@@ -155,6 +155,13 @@ fixed_regex_linter <- function(allow_unescaped = FALSE, check_file_listing = TRU
     ]
   ")
 
+  perl_xpath <- "
+  boolean(parent::expr/SYMBOL_SUB[text() = 'perl']
+    /following-sibling::expr[1][NUM_CONST[text() = 'TRUE'] or SYMBOL[text() = 'T']])
+  "
+  # an unescaped \< or \>
+  rx_word_boundary <- R"{(?<!\\)(?:\\\\)*\\[<>]}"
+
   Linter(linter_level = "expression", function(source_expression) {
     pos_1_calls <- source_expression$xml_find_function_calls(pos_1_regex_funs)
     pos_2_calls <- source_expression$xml_find_function_calls(pos_2_regex_funs)
@@ -168,10 +175,17 @@ fixed_regex_linter <- function(allow_unescaped = FALSE, check_file_listing = TRU
     patterns <- patterns[is_static]
     pattern_strings <- pattern_strings[is_static]
 
-    fixed_equivalent <- get_fixed_string(pattern_strings)
     call_name <- xml_find_chr_(patterns, "string(preceding-sibling::expr[last()]/SYMBOL_FUNCTION_CALL)")
-
     is_stringr <- startsWith(call_name, "str_")
+
+    # \< and \> are word boundaries in the default (TRE) engine, but literals with perl = TRUE and in {stringr}
+    is_word_boundary <- !is_stringr & grepl(rx_word_boundary, pattern_strings, perl = TRUE)
+    is_word_boundary[is_word_boundary] <- !xml_find_lgl_(patterns[is_word_boundary], perl_xpath)
+    patterns <- patterns[!is_word_boundary]
+    pattern_strings <- pattern_strings[!is_word_boundary]
+    is_stringr <- is_stringr[!is_word_boundary]
+
+    fixed_equivalent <- get_fixed_string(pattern_strings)
     replacement_suggestion <- ifelse(
       is_stringr,
       sprintf("stringr::fixed(%s) as the pattern", fixed_equivalent),
