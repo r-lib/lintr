@@ -146,53 +146,68 @@ test_that("decimal_fraction_linter respects lint_exact_binary", {
   )
 })
 
-test_that("decimal_fraction_linter helpers parse and normalize decimal fractions", {
-  parts <- extract_decimal_parts("3.2")
-  expect_identical(
-    convert_parts_to_fraction(parts[["integer_part"]], parts[["fractional_part"]]),
-    list(numerator = 16L, denominator = 5L)
-  )
-  parts <- extract_decimal_parts("0.14")
-  expect_identical(
-    convert_parts_to_fraction(parts[["integer_part"]], parts[["fractional_part"]]),
-    list(numerator = 7L, denominator = 50L)
-  )
-  parts <- extract_decimal_parts("-0.14")
-  expect_identical(
-    convert_parts_to_fraction(parts[["integer_part"]], parts[["fractional_part"]]),
-    list(numerator = -7L, denominator = 50L)
-  )
-  parts <- extract_decimal_parts("7.001")
-  expect_identical(
-    convert_parts_to_fraction(parts[["integer_part"]], parts[["fractional_part"]]),
-    list(numerator = 7001L, denominator = 1000L)
-  )
-  parts <- extract_decimal_parts("3e-5")
-  expect_identical(
-    convert_parts_to_fraction(parts[["integer_part"]], parts[["fractional_part"]]),
-    list(numerator = 3L, denominator = 100000L)
-  )
-  parts <- extract_decimal_parts("1e-3")
-  expect_identical(
-    convert_parts_to_fraction(parts[["integer_part"]], parts[["fractional_part"]]),
-    list(numerator = 1L, denominator = 1000L)
-  )
-  parts <- extract_decimal_parts("1.23e1")
-  expect_identical(
-    convert_parts_to_fraction(parts[["integer_part"]], parts[["fractional_part"]]),
-    list(numerator = 123L, denominator = 10L)
-  )
+test_that("decimal_fraction_linter normalizes the exponent and trailing zeros", {
+  linter <- decimal_fraction_linter()
 
-  expect_true(is_exact_binary_literal("25"))
-  expect_false(is_exact_binary_literal("1"))
+  expect_lint("as.integer(x * 1.23e1)", rex::rex("Use as.integer((x * 123L) / 10L)"), linter)
+  expect_lint("as.integer(x * 1.2300e0)", rex::rex("Use as.integer((x * 123L) / 100L)"), linter)
+  expect_lint("ceiling(x / .02)", rex::rex("Use ceiling(x * 50L)"), linter)
+  expect_no_lint("floor(x * 0e-3)", linter)
+  expect_no_lint("as.integer(x * 3.2e2)", decimal_fraction_linter(lint_exact_binary = TRUE))
+})
 
-  parts <- extract_decimal_parts("1.2300e0")
-  expect_identical(parts[["fractional_part"]], "23")
+test_that("decimal_fraction_linter only suggests fractions within the integer range", {
+  linter <- decimal_fraction_linter()
 
-  expect_identical(reduce_fraction(12L, 20L), list(numerator = 3L, denominator = 5L))
-  expect_null(reduce_fraction(1L, 1L))
-  expect_null(reduce_fraction(1L, 0L))
-  expect_identical(integer_gcd(18L, 12L), 6L)
+  expect_lint("floor(x * 1e-9)", rex::rex("Use floor(x / 1000000000L)"), linter)
+  expect_no_lint("floor(x * 1e-10)", linter)
+  expect_no_lint("floor(x * 0.3333333333)", linter)
+  expect_no_lint("floor(x * 1e-10)", decimal_fraction_linter(lint_exact_binary = TRUE))
+
+  expect_lint("trunc(x * 214748364.7)", rex::rex("Use trunc((x * 2147483647L) / 10L)"), linter)
+  expect_no_lint("trunc(x * 214748364.8)", linter)
+})
+
+test_that("decimal_fraction_linter skips expressions without a single decimal factor", {
+  linter <- decimal_fraction_linter()
+
+  expect_no_lint("as.integer(3 * 0.1)", linter)
+  expect_no_lint("floor(0.3 / 0.1)", linter)
+  expect_no_lint("floor(x * abs(0.1))", linter)
+  expect_no_lint("trunc(x * (y + 0.1))", linter)
+  expect_no_lint("as.integer(x * 0.1i)", linter)
+  expect_no_lint("as.integer(x * 0x1.2p1)", linter)
+})
+
+test_that("decimal_fraction_linter uses only the sign of the decimal factor", {
+  linter <- decimal_fraction_linter()
+
+  expect_lint("-trunc(y / 0.2)", rex::rex("Use trunc(y * 5L)"), linter)
+  expect_lint("floor(x / (-(0.2)))", rex::rex("Use floor(x * -5L)"), linter)
+  expect_lint("ceiling((+0.14) * x)", rex::rex("Use ceiling((x * 7L) / 50L)"), linter)
+})
+
+test_that("decimal_fraction_linter keeps suggestions aligned when skipping calls", {
+  expect_lint(
+    trim_some("
+      c(
+        floor(2 * 0.1),
+        trunc(x / 0.2),
+        ceiling(z * 0.5),
+        as.integer(-0.14 * y)
+      )
+    "),
+    list(
+      list(rex::rex("Use trunc(x * 5L)"), line_number = 3L, column_number = 13L, ranges = list(c(13L, 15L))),
+      list(
+        rex::rex("Use as.integer((y * -7L) / 50L)"),
+        line_number = 5L,
+        column_number = 15L,
+        ranges = list(c(15L, 18L))
+      )
+    ),
+    decimal_fraction_linter()
+  )
 })
 
 test_that("decimal_fraction_linter lint ranges start at decimal literal", {

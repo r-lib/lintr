@@ -118,6 +118,21 @@ test_that("already stable calls and unsafe near misses are ignored", {
   for (code in cases) expect_no_lint(code, linter)
 })
 
+test_that("dynamically selected functions are not assumed to be standard densities", {
+  linter <- numerical_stability_linter()
+
+  expect_no_lint('log(get("dnorm")(x))', linter)
+  expect_no_lint('log(densities[["dnorm"]](x))', linter)
+})
+
+test_that("the log-sum-exp heuristic skips other aggregations and sums with extra arguments", {
+  linter <- numerical_stability_linter(include_heuristics = TRUE)
+
+  expect_no_lint("log(mean(exp(x)))", linter)
+  expect_no_lint("log(sum(exp(x), na.rm = TRUE))", linter)
+  expect_no_lint("log(sum(values = exp(x)))", linter)
+})
+
 test_that("configuration separates real numeric assumptions and heuristics", {
   linter <- numerical_stability_linter(assume_real_numeric = FALSE)
   for (code in c("log(1 + x)", "exp(x) - 1", "1 / (1 + exp(-x))", "log(p / (1 - p))")) {
