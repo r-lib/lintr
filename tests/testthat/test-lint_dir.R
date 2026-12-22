@@ -64,6 +64,12 @@ test_that("respects directory exclusions", {
   linted_files <- unique(names(lints_norm))
   expect_length(linted_files, 1L)
   expect_identical(linted_files, normalize_path(file.path(the_dir, "default_linter_testcode.R")))
+
+  # relative path argument to lint_dir() should not double-prefix exclusions
+  withr::local_dir(dirname(the_dir))
+  rel_dir <- basename(the_dir)
+  lints_rel <- lint_dir(rel_dir, exclusions = list("exclude-me", "default_linter_testcode.R"), parse_settings = FALSE)
+  expect_length(lints_rel, 0L)
 })
 
 test_that("respect directory exclusions from settings", {
