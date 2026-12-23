@@ -103,4 +103,78 @@ test_that("typo in argument name gives helpful error", {
 
 test_that("linting empty directory passes", {
   expect_length(lint_dir(withr::local_tempdir(), any_duplicated_linter()), 0L)
+  expect_length(lint_dir(character(), any_duplicated_linter()), 0L)
+})
+
+test_that("lint_dir vectorizes over path with settings and relative paths (#1091)", {
+  the_dir <- withr::local_tempdir()
+  r_dir <- file.path(the_dir, "R")
+  test_r_dir <- file.path(the_dir, "test", "R")
+  excluded_dir <- file.path(r_dir, "exclude-me")
+  dir.create(excluded_dir, recursive = TRUE)
+  dir.create(test_r_dir, recursive = TRUE)
+
+  writeLines("linters: list(assignment_linter())", file.path(the_dir, ".lintr"))
+  writeLines("a = 1\nb <- 1;", file.path(r_dir, "a.R"))
+  writeLines("x = 1", file.path(excluded_dir, "skip.R"))
+  writeLines("c = 1\nd <- 1;", file.path(test_r_dir, "b.R"))
+
+  withr::local_dir(the_dir)
+
+  lints_rel <- lint_dir(c("R", "test/R"), exclusions = "exclude-me")
+  expect_s3_class(lints_rel, "lints")
+  expect_named(lints_rel, c("R/a.R", "test/R/b.R"))
+  expect_identical(vapply(lints_rel, `[[`, character(1L), "linter"), c("assignment_linter", "assignment_linter"))
+  expect_identical(attr(lints_rel, "path"), normalize_path(the_dir))
+
+  lints_abs <- lint_dir(c("R", "test/R"), relative_path = FALSE, exclusions = "exclude-me")
+  expect_named(
+    lints_abs,
+    normalize_path(c(file.path(r_dir, "a.R"), file.path(test_r_dir, "b.R")))
+  )
+  expect_null(attr(lints_abs, "path"))
+
+  lints_no_cfg <- lint_dir(c("R", "test/R"), parse_settings = FALSE, exclusions = "exclude-me")
+  expect_named(lints_no_cfg, c("R/a.R", "R/a.R", "test/R/b.R", "test/R/b.R"))
+  expect_identical(
+    vapply(lints_no_cfg, `[[`, character(1L), "linter"),
+    c("assignment_linter", "semicolon_linter", "assignment_linter", "semicolon_linter")
+  )
+})
+
+test_that("lint_dir handles per-directory settings, overlaps, and missing paths", {
+  the_dir <- withr::local_tempdir()
+  dir1 <- file.path(the_dir, "dir1")
+  dir2 <- file.path(the_dir, "dir2")
+  sub1 <- file.path(dir1, "sub")
+  dir.create(sub1, recursive = TRUE)
+  dir.create(dir2, recursive = TRUE)
+
+  writeLines("linters: list(assignment_linter())", file.path(dir1, ".lintr"))
+  writeLines("linters: list(semicolon_linter())", file.path(dir2, ".lintr"))
+  writeLines("a = 1\nb <- 1;", file.path(sub1, "a.R"))
+  writeLines("c = 1\nd <- 1;", file.path(dir2, "b.R"))
+
+  lints <- lint_dir(c(dir1, sub1, dir2, file.path(the_dir, "missing")))
+  expect_named(lints, c("dir1/sub/a.R", "dir2/b.R"))
+  expect_identical(vapply(lints, `[[`, character(1L), "linter"), c("assignment_linter", "semicolon_linter"))
+})
+
+test_that("common_path computes common ancestors and handles disjoint roots", {
+  expect_null(common_path(character()))
+  expect_identical(common_path("/proj/R"), "/proj/R")
+  expect_identical(common_path(c("/proj/R", "/proj/test/R")), "/proj")
+  expect_identical(common_path(c("/tmp/a", "/var/b")), "/")
+  expect_identical(common_path(c("/", "/tmp/a")), "/")
+  expect_identical(common_path(c("C:/a", "C:/b")), "C:/")
+  expect_identical(common_path(c("C:/", "C:/a")), "C:/")
+  expect_null(common_path(c("C:/a", "D:/b")))
+  expect_identical(common_path(c("//srv/sh/a", "//srv/sh/b")), "//srv/sh")
+  expect_null(common_path(c("//srv1/sh/a", "//srv2/sh/b")))
+  expect_null(common_path(c("//srv/sh1/a", "//srv/sh2/b")))
+  expect_identical(common_path(c("\\\\srv/sh/a", "\\\\srv/sh/b")), "\\\\srv/sh")
+  expect_null(common_path(c("\\\\srv/sh1/a", "\\\\srv/sh2/b")))
+  expect_null(common_path(c("\\\\srv1/sh/a", "\\\\srv2/sh/b")))
+  expect_null(common_path(c("//srv/sh/a", "/tmp/b")))
+  expect_null(common_path(c("\\\\srv/sh/a", "C:/b")))
 })

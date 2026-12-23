@@ -2,6 +2,7 @@
 
 ## Bug fixes
 
+* `lint_dir()` now supports character vectors of multiple directories, preserving configuration discovery, exclusions, and `relative_path = TRUE` (#1091).
 * `get_source_expressions()`:
    + `get_source_expressions()` supports adjacent Sweave (`.Rnw`) code chunks (`<<...>>=`) without an intervening `@` documentation chunk (#2619, @MichaelChirico).
    + avoids spurious whitespace lints like `indentation_linter()` in chunks with leading prefixes/whitespace (such as `%` in `.Rtex`, `..` in `.Rrst`, and `//` in `.Rtxt`; #1043, @MichaelChirico).
