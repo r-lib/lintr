@@ -158,6 +158,18 @@ test_that("lint_dir handles per-directory settings, overlaps, and missing paths"
   lints <- lint_dir(c(dir1, sub1, dir2, file.path(the_dir, "missing")))
   expect_named(lints, c("dir1/sub/a.R", "dir2/b.R"))
   expect_identical(vapply(lints, `[[`, character(1L), "linter"), c("assignment_linter", "semicolon_linter"))
+  expect_identical(attr(lints, "path"), normalize_path(the_dir))
+
+  if (.Platform$OS.type == "windows") {
+    short_dir <- utils::shortPathName(the_dir)
+    short_lints <- lint_dir(c(
+      file.path(short_dir, "dir1"),
+      file.path(short_dir, "dir2"),
+      file.path(short_dir, "missing")
+    ))
+    expect_named(short_lints, c("dir1/sub/a.R", "dir2/b.R"))
+    expect_identical(attr(short_lints, "path"), normalize_path(the_dir))
+  }
 })
 
 test_that("common_path computes common ancestors and handles disjoint roots", {

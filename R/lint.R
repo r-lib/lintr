@@ -287,7 +287,9 @@ run_dir_lints <- function(plan, show_progress, ...) {
 }
 
 relativize_lint_paths <- function(lints, path) {
-  base_path <- common_path(normalize_path(path, mustWork = FALSE))
+  # Filter to existing directories so normalize_path() resolves symlinks and
+  # Windows short paths consistently across all inputs.
+  base_path <- common_path(normalize_path(path[dir.exists(path)], mustWork = FALSE))
   if (is.null(base_path)) {
     return(lints)
   }
