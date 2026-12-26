@@ -245,8 +245,9 @@ lintr::available_tags(packages = "lintr")
 #>  [1] "best_practices"      "common_mistakes"     "configurable"       
 #>  [4] "consistency"         "correctness"         "default"            
 #>  [7] "efficiency"          "executing"           "package_development"
-#> [10] "pkg_testthat"        "readability"         "regex"              
-#> [13] "robustness"          "style"               "tidy_design"
+#> [10] "pkg_testthat"        "portability"         "readability"        
+#> [13] "regex"               "robustness"          "style"              
+#> [16] "tidy_design"
 ```
 
 You can select tags of interest to see which linters are included:

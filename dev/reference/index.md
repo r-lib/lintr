@@ -514,6 +514,8 @@
   : Package development linters
 - [`pkg_testthat_linters`](https://lintr.r-lib.org/dev/reference/pkg_testthat_linters.md)
   : Testthat linters
+- [`portability_linters`](https://lintr.r-lib.org/dev/reference/portability_linters.md)
+  : Portability linters
 - [`readability_linters`](https://lintr.r-lib.org/dev/reference/readability_linters.md)
   : Readability linters
 - [`regex_linters`](https://lintr.r-lib.org/dev/reference/regex_linters.md)

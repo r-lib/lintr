@@ -49,6 +49,9 @@ The following tags exist:
 - [pkg_testthat](https://lintr.r-lib.org/dev/reference/pkg_testthat_linters.md)
   (13 linters)
 
+- [portability](https://lintr.r-lib.org/dev/reference/portability_linters.md)
+  (9 linters)
+
 - [readability](https://lintr.r-lib.org/dev/reference/readability_linters.md)
   (67 linters)
 
@@ -69,10 +72,10 @@ The following tags exist:
 The following linters exist:
 
 - [`absolute_path_linter`](https://lintr.r-lib.org/dev/reference/absolute_path_linter.md)
-  (tags: best_practices, configurable, robustness)
+  (tags: best_practices, configurable, portability, robustness)
 
 - [`all_equal_linter`](https://lintr.r-lib.org/dev/reference/all_equal_linter.md)
-  (tags: common_mistakes, robustness)
+  (tags: common_mistakes, portability, robustness)
 
 - [`any_duplicated_linter`](https://lintr.r-lib.org/dev/reference/any_duplicated_linter.md)
   (tags: best_practices, efficiency)
@@ -84,7 +87,7 @@ The following linters exist:
   (tags: configurable, consistency, default, style)
 
 - [`backport_linter`](https://lintr.r-lib.org/dev/reference/backport_linter.md)
-  (tags: configurable, package_development, robustness)
+  (tags: configurable, package_development, portability, robustness)
 
 - [`boolean_arithmetic_linter`](https://lintr.r-lib.org/dev/reference/boolean_arithmetic_linter.md)
   (tags: best_practices, efficiency, readability)
@@ -127,7 +130,7 @@ The following linters exist:
   (tags: best_practices, configurable, readability, style)
 
 - [`download_file_linter`](https://lintr.r-lib.org/dev/reference/download_file_linter.md)
-  (tags: best_practices, common_mistakes, robustness)
+  (tags: best_practices, common_mistakes, portability, robustness)
 
 - [`duplicate_argument_linter`](https://lintr.r-lib.org/dev/reference/duplicate_argument_linter.md)
   (tags: common_mistakes, configurable, correctness)
@@ -260,7 +263,7 @@ The following linters exist:
   (tags: configurable, consistency, readability)
 
 - [`nonportable_path_linter`](https://lintr.r-lib.org/dev/reference/nonportable_path_linter.md)
-  (tags: best_practices, configurable, robustness)
+  (tags: best_practices, configurable, portability, robustness)
 
 - [`nrow_subset_linter`](https://lintr.r-lib.org/dev/reference/nrow_subset_linter.md)
   (tags: best_practices, consistency, efficiency)
@@ -298,13 +301,13 @@ The following linters exist:
   (tags: default, readability, style)
 
 - [`paste_linter`](https://lintr.r-lib.org/dev/reference/paste_linter.md)
-  (tags: best_practices, configurable, consistency)
+  (tags: best_practices, configurable, consistency, portability)
 
 - [`pipe_call_linter`](https://lintr.r-lib.org/dev/reference/pipe_call_linter.md)
   (tags: readability, style)
 
 - [`pipe_consistency_linter`](https://lintr.r-lib.org/dev/reference/pipe_consistency_linter.md)
-  (tags: configurable, default, readability, style)
+  (tags: configurable, default, portability, readability, style)
 
 - [`pipe_continuation_linter`](https://lintr.r-lib.org/dev/reference/pipe_continuation_linter.md)
   (tags: default, readability, style)
@@ -371,10 +374,10 @@ The following linters exist:
   (tags: configurable, efficiency, readability, regex)
 
 - [`strings_as_factors_linter`](https://lintr.r-lib.org/dev/reference/strings_as_factors_linter.md)
-  (tags: robustness)
+  (tags: portability, robustness)
 
 - [`system_file_linter`](https://lintr.r-lib.org/dev/reference/system_file_linter.md)
-  (tags: best_practices, consistency, readability)
+  (tags: best_practices, consistency, portability, readability)
 
 - [`T_and_F_symbol_linter`](https://lintr.r-lib.org/dev/reference/T_and_F_symbol_linter.md)
   (tags: best_practices, consistency, default, readability, robustness,

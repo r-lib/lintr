@@ -20,6 +20,7 @@ complete list of linters available in lintr.
 
 [best_practices](https://lintr.r-lib.org/dev/reference/best_practices_linters.md),
 [consistency](https://lintr.r-lib.org/dev/reference/consistency_linters.md),
+[portability](https://lintr.r-lib.org/dev/reference/portability_linters.md),
 [readability](https://lintr.r-lib.org/dev/reference/readability_linters.md)
 
 ## Examples

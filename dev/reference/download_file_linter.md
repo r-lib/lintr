@@ -23,6 +23,7 @@ complete list of linters available in lintr.
 
 [best_practices](https://lintr.r-lib.org/dev/reference/best_practices_linters.md),
 [common_mistakes](https://lintr.r-lib.org/dev/reference/common_mistakes_linters.md),
+[portability](https://lintr.r-lib.org/dev/reference/portability_linters.md),
 [robustness](https://lintr.r-lib.org/dev/reference/robustness_linters.md)
 
 ## Examples

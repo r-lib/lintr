@@ -32,6 +32,7 @@ complete list of linters available in lintr.
 
 [configurable](https://lintr.r-lib.org/dev/reference/configurable_linters.md),
 [package_development](https://lintr.r-lib.org/dev/reference/package_development_linters.md),
+[portability](https://lintr.r-lib.org/dev/reference/portability_linters.md),
 [robustness](https://lintr.r-lib.org/dev/reference/robustness_linters.md)
 
 ## Examples

@@ -100,7 +100,8 @@ complete list of linters available in lintr.
 
 [best_practices](https://lintr.r-lib.org/dev/reference/best_practices_linters.md),
 [configurable](https://lintr.r-lib.org/dev/reference/configurable_linters.md),
-[consistency](https://lintr.r-lib.org/dev/reference/consistency_linters.md)
+[consistency](https://lintr.r-lib.org/dev/reference/consistency_linters.md),
+[portability](https://lintr.r-lib.org/dev/reference/portability_linters.md)
 
 ## Examples
 

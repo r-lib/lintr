@@ -28,6 +28,7 @@ pipe_consistency_linter(pipe = c("|>", "%>%", "auto"))
 
 [configurable](https://lintr.r-lib.org/dev/reference/configurable_linters.md),
 [default](https://lintr.r-lib.org/dev/reference/default_linters.md),
+[portability](https://lintr.r-lib.org/dev/reference/portability_linters.md),
 [readability](https://lintr.r-lib.org/dev/reference/readability_linters.md),
 [style](https://lintr.r-lib.org/dev/reference/style_linters.md)
 

@@ -33,6 +33,7 @@ nonportable_path_linter(lax = TRUE)
 
 [best_practices](https://lintr.r-lib.org/dev/reference/best_practices_linters.md),
 [configurable](https://lintr.r-lib.org/dev/reference/configurable_linters.md),
+[portability](https://lintr.r-lib.org/dev/reference/portability_linters.md),
 [robustness](https://lintr.r-lib.org/dev/reference/robustness_linters.md)
 
 ## Examples
