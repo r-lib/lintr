@@ -33,6 +33,14 @@ test_that("namespace_linter can work with backticked symbols", {
   expect_lint("rlang::`%>%`", "'%>%' is not exported from {rlang}.", linter)
   expect_lint("rlang::'%>%'()", "'%>%' is not exported from {rlang}.", linter)
   expect_lint('rlang::"%>%"()', "'%>%' is not exported from {rlang}.", linter)
+
+  # Setter calls check `foo<-` rather than `foo`
+  expect_no_lint("base::.rowNamesDF(df) <- c('x', 'y')", linter)
+  expect_no_lint("base::`.rowNamesDF`(df) <- c('x', 'y')", linter)
+  expect_no_lint('base::".rowNamesDF"(df) <- c("x", "y")', linter)
+  expect_lint("base::.rowNamesDF(df)", "'.rowNamesDF' is not exported from {base}.", linter)
+  expect_lint("base::mean(df) <- 1", "'mean<-' is not exported from {base}.", linter)
+  expect_lint("1 -> base::mean(df)", "'mean<-' is not exported from {base}.", linter)
 })
 
 test_that("namespace_linter blocks disallowed usages", {
@@ -169,5 +177,96 @@ test_that("namespace_linter respects except= in import() directives", { # nofuzz
     file = test_file,
     checks = list(rex::rex("Don't use `::` to access median, which is already imported from stats."), line_number = 1L),
     linters = namespace_linter()
+  )
+})
+
+test_that("namespace_linter includes problematic package names in error message (#1855)", { # nofuzz
+  lib_dir <- withr::local_tempdir("broken_lib")
+  dir.create(file.path(lib_dir, "brokenpkg1", "Meta"), recursive = TRUE)
+  file.create(file.path(lib_dir, "brokenpkg1", "Meta", "package.rds"))
+  dir.create(file.path(lib_dir, "brokenpkg2", "Meta"), recursive = TRUE)
+  file.create(file.path(lib_dir, "brokenpkg2", "Meta", "package.rds"))
+  withr::local_libpaths(lib_dir, action = "prefix")
+
+  expect_error(
+    lint(text = "brokenpkg1::foo(); brokenpkg2:::bar()", linters = namespace_linter()),
+    rex::rex("Failed to retrieve namespaces for", anything, "brokenpkg1", anything, "brokenpkg2")
+  )
+})
+
+test_that("namespace_linter is OS-independent for base R packages (#3075)", {
+  linter <- namespace_linter()
+
+  # Windows-only exports
+  expect_no_lint("base::shell('ls')", linter)
+  expect_no_lint("base::shell.exec('file.txt')", linter)
+  expect_no_lint("base::Sys.junction('from', 'to')", linter)
+  expect_no_lint("base::.fixupGFortranStdout()", linter)
+  expect_no_lint("grDevices::win.metafile()", linter)
+  expect_no_lint("grDevices::windows()", linter)
+  expect_no_lint("utils::winProgressBar()", linter)
+  expect_no_lint("utils::readClipboard()", linter)
+  expect_no_lint("utils::shortPathName('path')", linter)
+
+  # Unix-only exports
+  expect_no_lint("grDevices::X11.options()", linter)
+  expect_no_lint("grDevices::quartz()", linter)
+  expect_no_lint("parallel::mcparallel(1 + 1)", linter)
+  expect_no_lint("parallel::mccollect()", linter)
+  expect_no_lint("utils::nsl('localhost')", linter)
+
+  # Accessing OS-specific exports with `:::` is still linted consistently across OSes
+  expect_lint(
+    "base:::.fixupGFortranStdout()",
+    rex::rex("Don't use `:::` to access .fixupGFortranStdout, which is exported from base."),
+    linter
+  )
+  expect_lint(
+    "grDevices:::win.metafile()",
+    rex::rex("Don't use `:::` to access win.metafile, which is exported from grDevices."),
+    linter
+  )
+})
+
+test_that("namespace_linter discovers conditional NAMESPACE exports in non-base packages (#3075)", {
+  pkg_dir <- withr::local_tempdir("condns")
+  writeLines(
+    c(
+      "Package: condnspkg",
+      "Version: 0.1.0",
+      "Title: Test Conditional Namespace",
+      "Description: Test.",
+      "License: MIT"
+    ),
+    file.path(pkg_dir, "DESCRIPTION")
+  )
+  dir.create(file.path(pkg_dir, "R"))
+  writeLines("always_exported <- function() 1", file.path(pkg_dir, "R", "fun.R"))
+  other_os <- if (.Platform$OS.type == "windows") "unix" else "windows"
+  writeLines(
+    c(
+      "export(always_exported)",
+      sprintf("if (.Platform$OS.type == '%s') export(other_os_fun)", other_os)
+    ),
+    file.path(pkg_dir, "NAMESPACE")
+  )
+
+  lib_dir <- withr::local_tempdir("condns_lib")
+  tryCatch(
+    utils::install.packages(pkg_dir, lib = lib_dir, repos = NULL, type = "source", quiet = TRUE),
+    error = \(e) skip(conditionMessage(e)),
+    warning = \(w) skip(conditionMessage(w))
+  )
+  withr::local_libpaths(lib_dir, action = "prefix")
+  withr::defer(unloadNamespace("condnspkg"))
+
+  linter <- namespace_linter()
+  expect_no_lint("condnspkg::always_exported()", linter)
+  expect_no_lint("condnspkg::other_os_fun()", linter)
+
+  expect_lint(
+    "condnspkg:::other_os_fun()",
+    rex::rex("Don't use `:::` to access other_os_fun, which is exported from condnspkg."),
+    linter
   )
 })

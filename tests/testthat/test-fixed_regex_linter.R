@@ -167,6 +167,44 @@ test_that("str_replace_all's multi-replacement version is handled", {
   #   Instead, ensure that no lint is returned for this case
   expect_no_lint('str_replace_all(x, c("one" = "1", "two" = "2", "three" = "3"))', linter)
   expect_no_lint('grepl(c("a" = "b"), x)', linter)
+  expect_no_lint(
+    trim_some('
+      grepl(c("a" = # why
+        "b"), x)
+    '),
+    linter
+  )
+})
+
+test_that("strings that are only part of the pattern expression are skipped", {
+  linter <- fixed_regex_linter()
+
+  expect_no_lint('grepl(x$"a", y)', linter)
+  expect_no_lint('grepl(x@"b", y)', linter)
+  expect_no_lint('grepl(pkg::"c", y)', linter)
+  expect_no_lint('grepl("pkg"::d, y)', linter)
+  expect_no_lint('grepl(pattern = pkg::"c", y)', linter)
+
+  expect_no_lint('str_detect(y, x$"a")', linter)
+  expect_no_lint('str_detect(y, x@"b")', linter)
+  expect_no_lint('str_detect(y, pkg::"c")', linter)
+  expect_no_lint('str_detect(y, "pkg"::d)', linter)
+
+  # comments inside the pattern expression don't matter
+  expect_no_lint(
+    trim_some('
+      grepl(x$ # comment
+        "a", y)
+    '),
+    linter
+  )
+  expect_no_lint(
+    trim_some('
+      str_detect(y, "pkg":: # comment
+        d)
+    '),
+    linter
+  )
 })
 
 test_that("1- or 2-width octal escape sequences are handled", {

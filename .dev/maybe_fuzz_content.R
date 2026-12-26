@@ -50,7 +50,12 @@ function_lambda_fuzzer <- simple_swap_fuzzer(
 )
 
 pipe_fuzzer <- simple_swap_fuzzer(
-  \(pd) (pd$token == "SPECIAL" & pd$text == "%>%") | pd$token == "PIPE",
+  function(pd) {
+    dot_expr_id <- pd$parent[pd$token == "SYMBOL" & pd$text == "."]
+    rhs_call_id <- pd$parent[pd$id %in% dot_expr_id]
+    pipe_with_dot_id <- c(rhs_call_id, pd$parent[pd$id %in% rhs_call_id])
+    (pd$token == "SPECIAL" & pd$text == "%>%" & !pd$parent %in% pipe_with_dot_id) | pd$token == "PIPE"
+  },
   replacements = c("%>%", "|>")
 )
 
@@ -65,14 +70,14 @@ assignment_fuzzer <- simple_swap_fuzzer(
 )
 
 comment_injection_fuzzer <- function(pd, lines) {
-  # injecting comment before a call often structurally breaks parsing
-  #   (SYMBOL_FUNCTION_CALL-->SYMBOL), so avoid
-  terminal_token_idx <- which(pd$terminal & !pd$token %in% c("COMMENT", "SYMBOL_FUNCTION_CALL", "SLOT"))
-  # formula is messy because it's very easy to break parsing, but not easy to exclude the right
-  #   elements from the pd data.frame (easier with XPath ancestor axis). Just skip for now.
-  if (any(pd$token == "'~'")) {
-    return(invisible())
-  }
+  # Injecting a comment (and newline) before '(' or unary-capable infix operators (+, -, ~, ?)
+  #   can silently split one expression into two valid expressions (e.g., `foo(x) <- bar` into
+  #   `foo` and `(x) <- bar`, or `a + b` into `a` and `+b`).
+  terminal_token_idx <- which(pd$terminal & pd$token != "COMMENT")
+  next_token <- c(tail(pd$token[terminal_token_idx], -1L), "")
+  terminal_token_idx <- terminal_token_idx[
+    !next_token %in% c("'('", "'+'", "'-'", "'~'", "'?'")
+  ]
   injection_count <- sample(0:length(terminal_token_idx), 1L)
 
   if (injection_count == 0L) {

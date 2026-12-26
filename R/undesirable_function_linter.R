@@ -11,6 +11,10 @@
 #'   A generic message that the named function is undesirable is used if no
 #'     specific description is provided.
 #'   Input can also be a list of character strings for convenience.
+#'   Setter functions (like `foo(x) <- y`) are distinguished from plain calls (`foo(x)`),
+#'   and must be specified with `"<-"` (e.g. `"foo<-"`).
+#'   Function names may be namespace-qualified (e.g. `"pkg::foo"` or `"pkg:::foo"`)
+#'   to lint only calls qualified with that namespace.
 #'
 #'   Defaults to [default_undesirable_functions]. To make small customizations to this list,
 #'   use [modify_defaults()].
@@ -42,7 +46,6 @@
 #'   linters = undesirable_function_linter(fun = c("dir" = NA))
 #' )
 #'
-#'
 #' lint(
 #'   text = 'dir <- "path/to/a/directory"',
 #'   linters = undesirable_function_linter(fun = "dir")
@@ -72,6 +75,7 @@
 #' @evalRd rd_tags("undesirable_function_linter")
 #' @seealso [linters] for a complete list of linters available in lintr.
 #' @export
+# nolint next: cyclocomp_linter. False positive due to factory complexity.
 undesirable_function_linter <- function(fun = default_undesirable_functions,
                                         symbol_is_undesirable = TRUE) {
   if (is.list(fun)) fun <- unlist(fun)
@@ -83,19 +87,38 @@ undesirable_function_linter <- function(fun = default_undesirable_functions,
     cli_abort("{.arg fun} must be a non-empty character vector.")
   }
 
-  nm <- names2(fun)
-  implicit_idx <- !nzchar(nm)
+  implicit_idx <- !nzchar(names2(fun))
   if (any(implicit_idx)) {
     names(fun)[implicit_idx] <- fun[implicit_idx]
     is.na(fun) <- implicit_idx
   }
-  if (anyNA(names(fun))) {
-    missing_idx <- which(is.na(names(fun))) # nolint: object_usage_linter. False positive.
+  fun_names <- names(fun)
+  if (anyNA(fun_names)) {
+    missing_idx <- which(is.na(fun_names)) # nolint: object_usage_linter. False positive.
     cli_abort(paste(
       "Unnamed elements of {.arg fun} must not be missing,",
       "but {.val {missing_idx}} {qty(length(missing_idx))} {?is/are}."
     ))
   }
+  fun_parts <- vapply(
+    strsplit(fun_names, ":::?"),
+    \(x) c(if (length(x) == 1L) "", x),
+    character(2L)
+  )
+  fun_parts[2L, ] <- gsub("^`|`$", "", fun_parts[2L, ])
+  has_ns <- nzchar(fun_parts[1L, ])
+  any_ns <- any(has_ns)
+  unique_base_funs <- unique(fun_parts[2L, ])
+
+  msgs <- paste0(
+    sprintf(
+      'Avoid undesirable function "%s"%s.',
+      fun_parts[2L, ],
+      ifelse(has_ns, sprintf(" from package {%s}", fun_parts[1L, ]), "")
+    ),
+    ifelse(is.na(fun), "", sprintf(" As an alternative, %s.", unname(fun)))
+  )
+  names(msgs) <- sprintf("%s%s%s", fun_parts[1L, ], ifelse(has_ns, "::", ""), fun_parts[2L, ])
 
   xp_condition <- xp_and(
     paste0(
@@ -107,38 +130,45 @@ undesirable_function_linter <- function(fun = default_undesirable_functions,
   )
 
   if (symbol_is_undesirable) {
-    symbol_xpath <- glue("//SYMBOL[({xp_text_in_table(names(fun))}) and {xp_condition}]")
+    needs_backticks <- make.names(unique_base_funs) != unique_base_funs
+    symbol_names <- unique_base_funs
+    symbol_names[needs_backticks] <- sprintf("`%s`", symbol_names[needs_backticks])
+    symbol_xpath <- glue("//SYMBOL[({xp_text_in_table(symbol_names)}) and {xp_condition}]")
   }
-  xpath <- glue("SYMBOL_FUNCTION_CALL[{xp_condition}]")
+  call_xpath <- glue("SYMBOL_FUNCTION_CALL[{xp_condition}]")
 
   Linter(linter_level = "expression", function(source_expression) {
     xml <- source_expression$xml_parsed_content
-    xml_calls <- source_expression$xml_find_function_calls(names(fun))
+    xml_calls <- source_expression$xml_find_function_calls(unique_base_funs, keep_names = TRUE)
 
-    matched_nodes <- xml_find_all_(xml_calls, xpath)
+    matched_call_nodes <- xml_find_first_(xml_calls, call_xpath)
+    matched_call_nodes <- matched_call_nodes[!is.na(matched_call_nodes)]
+    matched_nodes <- unname(matched_call_nodes)
+    matched_fun <- names(matched_call_nodes)
+
     if (symbol_is_undesirable) {
-      matched_nodes <- combine_nodesets(matched_nodes, xml_find_all_(xml, symbol_xpath))
+      symbol_nodes <- xml_find_all_(xml, symbol_xpath)
+      matched_nodes <- combine_nodesets(matched_nodes, symbol_nodes)
+      matched_fun <- c(matched_fun, get_r_string(symbol_nodes))
     }
 
-    fun_names <- get_r_string(matched_nodes)
+    if (length(matched_nodes) == 0L) {
+      return(list())
+    }
 
-    msgs <- vapply(
-      stats::setNames(nm = unique(fun_names)),
-      function(fun_name) {
-        msg <- sprintf('Avoid undesirable function "%s".', fun_name)
-        alternative <- fun[[fun_name]]
-        if (!is.na(alternative)) {
-          msg <- paste(msg, sprintf("As an alternative, %s.", alternative))
-        }
-        msg
-      },
-      character(1L)
-    )
+    if (any_ns) {
+      call_pkg <- xml_find_chr_(matched_nodes, "string(preceding-sibling::SYMBOL_PACKAGE)")
+      qualified_fun <- paste(call_pkg, matched_fun, sep = "::")
+      matched_fun <- ifelse(qualified_fun %in% names(msgs), qualified_fun, matched_fun)
+      keep <- matched_fun %in% names(msgs)
+      matched_nodes <- matched_nodes[keep]
+      matched_fun <- matched_fun[keep]
+    }
 
     xml_nodes_to_lints(
       matched_nodes,
       source_expression = source_expression,
-      lint_message = unname(msgs[fun_names])
+      lint_message = unname(msgs[matched_fun])
     )
   })
 }
