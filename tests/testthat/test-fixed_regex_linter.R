@@ -167,6 +167,7 @@ test_that("str_replace_all's multi-replacement version is handled", {
   #   Instead, ensure that no lint is returned for this case
   expect_no_lint('str_replace_all(x, c("one" = "1", "two" = "2", "three" = "3"))', linter)
   expect_no_lint('grepl(c("a" = "b"), x)', linter)
+  expect_no_lint('grepl(c("a" = # why\n  "b"), x)', linter)
 })
 
 test_that("1- or 2-width octal escape sequences are handled", {
