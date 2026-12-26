@@ -280,6 +280,24 @@ test_that("fixed replacements vectorize and recognize str_detect", {
     linter
   )
 
+  # word boundaries vectorize too: \< is only static with perl = TRUE and in stringr
+  expect_lint(
+    trim_some(R"({
+      grepl('\\<a', x)
+      grepl('\\<b', x, perl = FALSE)
+      grepl('\\<c', x, perl = TRUE)
+      str_detect(x, '\\<d')
+      grepl('\\<e', x, perl = use_perl)
+      grepl('f', x)
+    })"),
+    list(
+      list(rex::rex('Use "<c" with fixed = TRUE'), line_number = 4L),
+      list(rex::rex('Use stringr::fixed("<d") as the pattern'), line_number = 5L),
+      list(rex::rex('Use "f" with fixed = TRUE'), line_number = 7L)
+    ),
+    linter
+  )
+
   # stringr hint works
   expect_lint(
     "str_detect(x, 'abc')",

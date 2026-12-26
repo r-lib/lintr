@@ -71,8 +71,7 @@
 * `unnecessary_nesting_linter()` no longer recommends removing braces around `if` statements or other control-flow/function expressions inside operator chains such as `ggplot(...) + { if (x) geom_point() } + geom_smooth()`, where braces are required for operator precedence (#2852, @MichaelChirico).
 * `inner_combine_linter()` compares all additional arguments across inner calls rather than a fixed list of known argument names, avoiding false positives when downstream S3 method arguments or positional arguments differ (e.g. `c(as.Date(x, zoo = 1), as.Date(y, zoo = 2))` or `c(log(x, 4), log(y, 5))`; #2468, #2486, @MichaelChirico).
 * `fixed_regex_linter()` no longer flags patterns where a string is only part of the expression, e.g. `grepl(x@"b", y)` or `grepl(pkg::"c", y)` (#3234, @adityaruplaha).
-* `fixed_regex_linter()` no longer flags patterns using `\\<` or `\\>`, which are word boundaries in the default regex engine, unless `perl = TRUE` is set or a {stringr} function is used (#1478, @zerafachris).
-* `fixed_regex_linter()` no longer flags patterns using `\\<` or `\\>`, which are word boundaries in TRE, the default regex engine, unless `perl = TRUE` is set or a {stringr} function is used (#1478, @zerafachris).
+* `fixed_regex_linter()` and `string_boundary_linter()` no longer treat `\\<` and `\\>` as the literal characters `<` and `>`. They are word boundaries in TRE, the default regex engine, and only literals with `perl = TRUE` or in {stringr} (#1478, @zerafachris).
 
 ### Lint accuracy fixes: removing false negatives
 
