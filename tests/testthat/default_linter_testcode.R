@@ -31,6 +31,7 @@ someComplicatedFunctionWithALongCamelCaseName <- function(x)
   if (1 > 2 && 2 > 3 && 3 > 4 && 4 > 5 && 5*10 > 6 && 5 > 6 && 6 > 7 && x == NA) {T} else F
 }
 
+# implicit_coercion
 # vector_logic
 if (1 & 2) FALSE else TRUE
 

@@ -45,6 +45,7 @@
 #' @seealso
 #' - [linters] for a complete list of linters available in lintr.
 #' - [outer_negation_linter()]
+#' - [implicit_coercion_linter()]
 #' @export
 redundant_equals_linter <- function() {
   xpath <- "

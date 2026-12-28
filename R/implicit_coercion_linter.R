@@ -8,7 +8,7 @@
 #'   returning logical values directly ([nzchar()], [grepl()], [any()], `x %in% table`).
 #'
 #' @param coercers Character vector of additional function names returning
-#'   numeric or integer values whose uncompared use in `if ()` or `while ()`
+#'   numeric or integer values whose direct use in `if ()` or `while ()`
 #'   conditions should be linted. Defaults to `"anyDuplicated"`, which does return
 #'   integer, but whose naming `any` indicates its suitability for use in logical tests.
 #'
@@ -69,6 +69,8 @@
 #' @seealso
 #' - [linters] for a complete list of linters available in lintr.
 #' - [nzchar_linter()]
+#' - [redundant_equals_linter()]
+#' - [implicit_integer_linter()]
 #' - <https://style.tidyverse.org/syntax.html#if-statements>
 #' @export
 implicit_coercion_linter <- function(coercers = "anyDuplicated") {
@@ -85,26 +87,30 @@ implicit_coercion_linter <- function(coercers = "anyDuplicated") {
     "diff"
   )
   all_coercers <- union(base_coercers, coercers)
-  non_neg_funs <- c("length", "lengths", "nrow", "ncol", "NROW", "NCOL", "dim", "anyDuplicated")
+  non_neg_funs <- c("length", "lengths", "nrow", "ncol", "NROW", "NCOL", "dim", "nchar", "anyDuplicated")
 
   coercer_table <- xp_text_in_table(all_coercers)
-  call_cond <- glue("expr[1][SYMBOL_FUNCTION_CALL[{coercer_table}]]")
+  # NB: not(OP-DOLLAR) avoids flagging method calls like obj$length() or foo()$length()
+  call_cond <- glue("expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[{coercer_table}]]")
 
   is_cond_root <- "preceding-sibling::*[self::IF or self::WHILE] and not(preceding-sibling::expr)"
   is_bool_wrapper <- "*[not(self::COMMENT)][1][self::OP-LEFT-PAREN or self::OP-EXCLAMATION] or AND or OR or AND2 or OR2"
+  # Bound upward traversal at the outermost contiguous boolean wrapper so nested if/while
+  #   inside an outer if/while condition still resolves to its own condition root.
   in_bool_context <- glue("
-    (({is_cond_root}) or ancestor::expr[{is_cond_root}])
-    and not(ancestor::expr[(({is_cond_root}) or ancestor::expr[{is_cond_root}]) and not({is_bool_wrapper})])
+    ancestor-or-self::expr[not(parent::expr[{is_bool_wrapper}])][1][{is_cond_root}]
   ")
 
   num_const_cond <- "NUM_CONST[not(text() = 'TRUE' or text() = 'FALSE' or starts-with(text(), 'NA'))]"
-  literal_cond <- glue("
-    {num_const_cond}
-    or STR_CONST
-    or (*[not(self::COMMENT)][1][self::OP-MINUS or self::OP-PLUS] and count(expr) = 1 and expr[{num_const_cond}])
+  unary_num_const_cond <- glue("
+    *[not(self::COMMENT)][1][self::OP-MINUS or self::OP-PLUS]
+    and count(expr) = 1
+    and expr[{num_const_cond}]
   ")
+  literal_cond <- glue("{num_const_cond} or STR_CONST or ({unary_num_const_cond})")
 
-  arith_cond <- "
+  arith_ops <- xp_text_in_table(c("%%", "%/%", "%*%", "%o%", "%x%"))
+  arith_cond <- glue("
     (
       OP-PLUS
       or OP-MINUS
@@ -112,37 +118,33 @@ implicit_coercion_linter <- function(coercers = "anyDuplicated") {
       or OP-SLASH
       or OP-CARET
       or OP-COLON
-      or SPECIAL[text() = '%%' or text() = '%/%' or text() = '%*%' or text() = '%o%' or text() = '%x%']
+      or SPECIAL[{arith_ops}]
     )
-    and not(*[not(self::COMMENT)][1][self::OP-MINUS or self::OP-PLUS] and count(expr) = 1 and expr[NUM_CONST])
-  "
-
-  coercer_expr_cond <- glue("
-    (
-      OP-EXCLAMATION
-      and expr[1][{call_cond} or (OP-LEFT-PAREN and expr[{call_cond}])]
-    ) or (
-      {call_cond}
-      and not(parent::expr[OP-EXCLAMATION] or parent::expr[OP-LEFT-PAREN]/parent::expr[OP-EXCLAMATION])
-    )
+    and not({unary_num_const_cond})
   ")
 
   xpath <- glue("
   (//IF | //WHILE)/following-sibling::expr[1]
     /descendant-or-self::expr[
-      ({in_bool_context})
-      and (({coercer_expr_cond}) or ({literal_cond}) or ({arith_cond}))
+      (({call_cond}) or ({literal_cond}) or ({arith_cond}))
+      and ({in_bool_context})
     ]
   ")
 
-  get_lint_message <- function(bad_expr) {
-    if (length(bad_expr) == 0L) {
-      return(character())
-    }
-    is_literal <- xml_find_lgl_(bad_expr, glue("boolean({literal_cond})"))
-    is_arith <- xml_find_lgl_(bad_expr, glue("boolean({arith_cond})"))
-    is_call <- !is_literal & !is_arith
+  non_neg_wrapper <- "not(*[not(self::COMMENT)][1][self::OP-LEFT-PAREN or self::OP-EXCLAMATION])"
+  bang_count_xpath <- glue("
+    count(ancestor::expr[OP-EXCLAMATION])
+    - count(ancestor::expr[{non_neg_wrapper}][1]/ancestor-or-self::expr[OP-EXCLAMATION])
+  ")
+  # nchar(., type = "width") and nchar(., allowNA = TRUE) are not strictly compatible with nzchar()
+  nchar_incompat_xpath <- "
+    boolean(SYMBOL_SUB[
+      (text() = 'type' and following-sibling::expr[1]/STR_CONST[contains(text(), 'width')])
+      or (text() = 'allowNA' and following-sibling::expr[1]/NUM_CONST[text() = 'TRUE'])
+    ])
+  "
 
+  get_lint_message <- function(bad_expr, is_call, is_literal, is_arith, is_negated) {
     msg <- character(length(bad_expr))
     arithmetic_fmt <- "Use explicit %s instead of relying on implicit coercion of %s in conditional expressions."
     msg[is_literal] <- sprintf(arithmetic_fmt, "TRUE or FALSE", "literals")
@@ -153,8 +155,7 @@ implicit_coercion_linter <- function(coercers = "anyDuplicated") {
     }
 
     call_nodes <- bad_expr[is_call]
-    is_negated <- xml_find_lgl_(call_nodes, "boolean(OP-EXCLAMATION)")
-    fn_name <- get_r_string(call_nodes, "descendant::SYMBOL_FUNCTION_CALL[1]")
+    fn_name <- get_r_string(call_nodes, "expr[1]/SYMBOL_FUNCTION_CALL")
     exclamation <- ifelse(is_negated, "!", "")
     comparator <- ifelse(fn_name %in% non_neg_funs, "> 0L", "!= 0L")
     comparator[is_negated] <- "== 0L"
@@ -164,30 +165,49 @@ implicit_coercion_linter <- function(coercers = "anyDuplicated") {
       "Use explicit comparison (e.g., %s(...) %s) instead of relying on implicit coercion in conditional expressions.",
       fn_name, comparator
     )
-    is_nchar <- fn_name == "nchar"
+    is_nchar <- fn_name == "nchar" & !xml_find_lgl_(call_nodes, nchar_incompat_xpath)
     call_msg[is_nchar] <- sprintf(
       "Use %1$snzchar(x) instead of relying on implicit coercion of %1$snchar(x) in conditional expressions.",
       exclamation[is_nchar]
     )
-    is_grep <- fn_name == "grep"
+    is_grep <- fn_name %in% c("grep", "regexpr", "gregexpr")
     call_msg[is_grep] <- sprintf(
-      "Use %1$sgrepl() instead of relying on implicit coercion of %1$sgrep() in conditional expressions.",
-      exclamation[is_grep]
+      "Use %1$sgrepl() instead of relying on implicit coercion of %1$s%2$s() in conditional expressions.",
+      exclamation[is_grep], fn_name[is_grep]
     )
     msg[is_call] <- call_msg
 
     msg
   }
 
-  Linter(linter_level = "expression", function(source_expression) {
-    xml <- source_expression$xml_parsed_content
+  Linter(linter_level = "file", function(source_expression) {
+    xml <- source_expression$full_xml_parsed_content
     bad_expr <- xml_find_all_(xml, xpath)
+    if (length(bad_expr) == 0L) {
+      return(list())
+    }
 
-    xml_nodes_to_lints(
-      bad_expr,
-      source_expression,
-      lint_message = get_lint_message(bad_expr),
-      type = "warning"
-    )
+    is_literal <- xml_find_lgl_(bad_expr, glue("boolean({literal_cond})"))
+    is_arith <- xml_find_lgl_(bad_expr, glue("boolean({arith_cond})"))
+    is_call <- !is_literal & !is_arith
+
+    target_nodes <- bad_expr
+    is_negated <- logical()
+    if (any(is_call)) {
+      call_idx <- which(is_call)
+      call_nodes <- bad_expr[call_idx]
+      bang_counts <- as.integer(xml_find_num_(call_nodes, bang_count_xpath))
+      is_negated <- bang_counts %% 2L == 1L
+      for (k in unique(bang_counts[bang_counts > 0L])) {
+        lifted_idx <- which(bang_counts == k)
+        target_nodes[call_idx[lifted_idx]] <- xml_find_first_(
+          call_nodes[lifted_idx],
+          sprintf("ancestor::expr[OP-EXCLAMATION][%d]", k)
+        )
+      }
+    }
+
+    lint_message <- get_lint_message(bad_expr, is_call, is_literal, is_arith, is_negated)
+    xml_nodes_to_lints(target_nodes, source_expression, lint_message = lint_message, type = "warning")
   })
 }

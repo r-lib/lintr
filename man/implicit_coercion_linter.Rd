@@ -8,7 +8,7 @@ implicit_coercion_linter(coercers = "anyDuplicated")
 }
 \arguments{
 \item{coercers}{Character vector of additional function names returning
-numeric or integer values whose uncompared use in \verb{if ()} or \verb{while ()}
+numeric or integer values whose direct use in \verb{if ()} or \verb{while ()}
 conditions should be linted. Defaults to \code{"anyDuplicated"}, which does return
 integer, but whose naming \code{any} indicates its suitability for use in logical tests.}
 }
@@ -78,6 +78,8 @@ lint(
 \itemize{
 \item \link{linters} for a complete list of linters available in lintr.
 \item \code{\link[=nzchar_linter]{nzchar_linter()}}
+\item \code{\link[=redundant_equals_linter]{redundant_equals_linter()}}
+\item \code{\link[=implicit_integer_linter]{implicit_integer_linter()}}
 \item \url{https://style.tidyverse.org/syntax.html#if-statements}
 }
 }
