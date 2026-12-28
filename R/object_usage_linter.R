@@ -30,7 +30,7 @@
 #'   text = "foo <- function() { x <- 1; return(x) }",
 #'   linters = object_usage_linter()
 #' )
-#' @evalRd rd_linters("package_development")
+#' @evalRd rd_tags("object_usage_linter")
 #' @seealso [linters] for a complete list of linters available in lintr.
 #' @export
 object_usage_linter <- function(interpret_glue = NULL, interpret_extensions = c("glue", "rlang"), skip_with = TRUE) {
