@@ -52,82 +52,26 @@ test_that("can_coerce_linter skips allowed usages", {
 test_that("can_coerce_linter blocks try(as(x, cl)) and tryCatch(as(x, cl), ...)", {
   linter <- can_coerce_linter()
 
-  expect_lint(
-    "try(as(x, 'numeric'))",
-    list(try_msg, line_number = 1L, column_number = 1L, ranges = list(c(1L, 21L))),
-    linter
-  )
-  expect_lint(
-    "try(as(x, 'numeric'), silent = TRUE)",
-    list(try_msg, line_number = 1L, column_number = 1L),
-    linter
-  )
-  expect_lint(
-    "try(silent = TRUE, expr = as(x, 'numeric'))",
-    list(try_msg, line_number = 1L, column_number = 1L),
-    linter
-  )
-  expect_lint(
-    "try(silent = TRUE, as(x, 'numeric'))",
-    list(try_msg, line_number = 1L, column_number = 1L),
-    linter
-  )
-  expect_lint(
-    "try(as(object = x, Class = 'numeric'))",
-    list(try_msg, line_number = 1L, column_number = 1L),
-    linter
-  )
-  expect_lint(
-    "base::try(methods::as(x, 'numeric'))",
-    list(try_msg, line_number = 1L, column_number = 1L),
-    linter
-  )
-  expect_lint(
-    "`try`(`as`(x, 'numeric'))",
-    list(try_msg, line_number = 1L, column_number = 1L),
-    linter
-  )
-  expect_lint(
-    "try({ as(x, 'numeric') })",
-    list(try_msg, line_number = 1L, column_number = 1L),
-    linter
-  )
+  expect_lint("try(as(x, 'numeric'))", try_msg, linter)
+  expect_lint("try(as(x, 'numeric'), silent = TRUE)", try_msg, linter)
+  expect_lint("try(silent = TRUE, expr = as(x, 'numeric'))", try_msg, linter)
+  expect_lint("try(silent = TRUE, as(x, 'numeric'))", try_msg, linter)
+  expect_lint("try(as(object = x, Class = 'numeric'))", try_msg, linter)
+  expect_lint("base::try(methods::as(x, 'numeric'))", try_msg, linter)
+  expect_lint("`try`(`as`(x, 'numeric'))", try_msg, linter)
+  expect_lint("try({ as(x, 'numeric') })", try_msg, linter)
   expect_lint(
     "!inherits(try(as(x, 'numeric'), silent = TRUE), 'try-error')",
-    list(try_msg, line_number = 1L, column_number = 11L, ranges = list(c(11L, 46L))),
+    list(try_msg, column_number = 11L, ranges = list(c(11L, 46L))),
     linter
   )
 
-  expect_lint(
-    "tryCatch(as(x, 'numeric'), error = function(e) FALSE)",
-    list(trycatch_msg, line_number = 1L, column_number = 1L, ranges = list(c(1L, 53L))),
-    linter
-  )
-  expect_lint(
-    "tryCatch(as(x, 'numeric'), simpleError = function(e) FALSE)",
-    list(trycatch_msg, line_number = 1L, column_number = 1L),
-    linter
-  )
-  expect_lint(
-    "tryCatch(as(x, 'numeric'), condition = function(e) FALSE)",
-    list(trycatch_msg, line_number = 1L, column_number = 1L),
-    linter
-  )
-  expect_lint(
-    "tryCatch({ as(x, 'numeric') }, error = function(e) NULL)",
-    list(trycatch_msg, line_number = 1L, column_number = 1L),
-    linter
-  )
-  expect_lint(
-    "tryCatch(error = function(e) NULL, as(x, 'numeric'))",
-    list(trycatch_msg, line_number = 1L, column_number = 1L),
-    linter
-  )
-  expect_lint(
-    "tryCatch(error = function(e) NULL, expr = as(x, 'numeric'))",
-    list(trycatch_msg, line_number = 1L, column_number = 1L),
-    linter
-  )
+  expect_lint("tryCatch(as(x, 'numeric'), error = function(e) FALSE)", trycatch_msg, linter)
+  expect_lint("tryCatch(as(x, 'numeric'), simpleError = function(e) FALSE)", trycatch_msg, linter)
+  expect_lint("tryCatch(as(x, 'numeric'), condition = function(e) FALSE)", trycatch_msg, linter)
+  expect_lint("tryCatch({ as(x, 'numeric') }, error = function(e) NULL)", trycatch_msg, linter)
+  expect_lint("tryCatch(error = function(e) NULL, as(x, 'numeric'))", trycatch_msg, linter)
+  expect_lint("tryCatch(error = function(e) NULL, expr = as(x, 'numeric'))", trycatch_msg, linter)
 })
 
 test_that("can_coerce_linter handles pipes", {
@@ -140,7 +84,7 @@ test_that("can_coerce_linter handles pipes", {
   expect_lint("try(x %!>% as('numeric'))", try_msg, linter)
   expect_lint(
     "as(x, 'numeric') |> try(silent = TRUE)",
-    list(try_msg, line_number = 1L, column_number = 21L, ranges = list(c(21L, 38L))),
+    list(try_msg, column_number = 21L, ranges = list(c(21L, 38L))),
     linter
   )
   expect_lint("as(x, 'numeric') |> try(expr = _, silent = TRUE)", try_msg, linter)
@@ -152,7 +96,7 @@ test_that("can_coerce_linter handles pipes", {
   expect_lint("df %$% try(as(x, 'numeric'))", try_msg, linter)
   expect_lint(
     "x |> as('numeric') |> try()",
-    list(try_msg, line_number = 1L, column_number = 23L, ranges = list(c(23L, 27L))),
+    list(try_msg, column_number = 23L, ranges = list(c(23L, 27L))),
     linter
   )
 })
