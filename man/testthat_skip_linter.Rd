@@ -26,7 +26,13 @@ or inside \code{test_that()}) so skipped tests are tracked and reported by
 \code{\link[=requireNamespace]{requireNamespace()}} or \code{\link[utils:packageVersion]{utils::packageVersion()}}
 \item \code{\link[testthat:skip_on_os]{testthat::skip_on_os()}} instead of checking \code{.Platform$OS.type} or
 \code{Sys.info()[["sysname"]]}
+\item \code{\link[testthat:skip_on_cran]{testthat::skip_on_cran()}}, \code{\link[testthat:skip_on_ci]{testthat::skip_on_ci()}},
+\code{\link[testthat:skip_on_covr]{testthat::skip_on_covr()}}, and \code{\link[testthat:skip_on_bioc]{testthat::skip_on_bioc()}} instead of
+checking \code{Sys.getenv("NOT_CRAN")}, \code{Sys.getenv("CI")},
+\code{Sys.getenv("R_COVR")}, or \code{Sys.getenv("IS_BIOC_BUILD_MACHINE")}
 }
+\item Prefer \code{skip_on_ci()} over superseded \code{\link[testthat:skip_on_travis]{testthat::skip_on_travis()}} and
+\code{\link[testthat:skip_on_appveyor]{testthat::skip_on_appveyor()}}.
 }
 }
 \examples{
