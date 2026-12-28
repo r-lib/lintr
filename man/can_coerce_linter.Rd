@@ -7,30 +7,33 @@
 can_coerce_linter()
 }
 \description{
-\code{\link[methods:canCoerce]{methods::canCoerce()}} exists specifically for testing whether an object can
-be coerced to a given S4 class. Wrapping \code{\link[methods:as]{methods::as()}} in \code{\link[base:try]{base::try()}}
-or \code{\link[base:tryCatch]{base::tryCatch()}} to test coercibility is slower and less expressive.
+\code{\link[methods:canCoerce]{methods::canCoerce()}} returns \code{TRUE} or \code{FALSE} indicating whether a
+coercion method exists to convert an object to a given S4 class. Wrapping
+\code{\link[methods:as]{methods::as()}} in \code{\link[base:try]{base::try()}} or \code{\link[base:tryCatch]{base::tryCatch()}} to test whether an
+object can be coerced is slower and less expressive. Note that
+\code{canCoerce()} checks whether a coercion method is defined, not whether the
+coercion will succeed at runtime for a particular value.
 }
 \examples{
 # will produce lints
 lint(
-  text = 'try(as(x, "numeric"))',
+  text = 'try(as(x, "MyClass"))',
   linters = can_coerce_linter()
 )
 
 lint(
-  text = 'tryCatch(as(x, "numeric"), error = function(e) NULL)',
+  text = 'tryCatch(as(x, "MyClass"), error = function(e) NULL)',
   linters = can_coerce_linter()
 )
 
 # okay
 lint(
-  text = 'canCoerce(x, "numeric")',
+  text = 'canCoerce(x, "MyClass")',
   linters = can_coerce_linter()
 )
 
 lint(
-  text = 'try(as(x, "numeric", strict = FALSE))',
+  text = 'if (canCoerce(x, "MyClass")) as(x, "MyClass")',
   linters = can_coerce_linter()
 )
 
