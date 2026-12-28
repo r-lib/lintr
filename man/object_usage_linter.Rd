@@ -50,23 +50,6 @@ lint(
 \seealso{
 \link{linters} for a complete list of linters available in lintr.
 }
-\section{Linters}{
-The following linters are tagged with 'package_development':
-\itemize{
-\item{\code{\link{backport_linter}}}
-\item{\code{\link{conjunct_test_linter}}}
-\item{\code{\link{expect_comparison_linter}}}
-\item{\code{\link{expect_identical_linter}}}
-\item{\code{\link{expect_length_linter}}}
-\item{\code{\link{expect_named_linter}}}
-\item{\code{\link{expect_not_linter}}}
-\item{\code{\link{expect_null_linter}}}
-\item{\code{\link{expect_s3_class_linter}}}
-\item{\code{\link{expect_s4_class_linter}}}
-\item{\code{\link{expect_shape_linter}}}
-\item{\code{\link{expect_true_false_linter}}}
-\item{\code{\link{expect_type_linter}}}
-\item{\code{\link{package_hooks_linter}}}
-\item{\code{\link{yoda_test_linter}}}
-}
+\section{Tags}{
+\link[=configurable_linters]{configurable}, \link[=correctness_linters]{correctness}, \link[=default_linters]{default}, \link[=executing_linters]{executing}, \link[=readability_linters]{readability}, \link[=style_linters]{style}
 }
