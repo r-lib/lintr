@@ -15,6 +15,8 @@
 #'      [`R.version`] or calling `skip_if_not_installed()` on a base R package
 #'    - [testthat::skip_if_not_installed()] instead of checking
 #'      [requireNamespace()] or [utils::packageVersion()]
+#'    - [testthat::skip_on_os()] instead of checking `.Platform$OS.type` or
+#'      `Sys.info()[["sysname"]]`
 #'
 #' @examples
 #' # will produce lints
@@ -82,6 +84,7 @@
 #' @evalRd rd_tags("testthat_skip_linter")
 #' @seealso [linters] for a complete list of linters available in lintr.
 #' @export
+# nolint next: cyclocomp_linter. Helpers in factory inflate complexity (gaborcsardi/cyclocomp#30).
 testthat_skip_linter <- function() {
   not_kwarg_cond <- "not(preceding-sibling::*[not(self::COMMENT)][1][self::EQ_SUB])"
   no_empty_pos_before <- "
@@ -235,6 +238,69 @@ testthat_skip_linter <- function() {
     )
   ")
 
+  platform_os_cond <- "OP-DOLLAR and expr[1][SYMBOL[text() = '.Platform']] and SYMBOL[text() = 'OS.type']"
+  sys_info_sub_cond <- glue("
+    (LBB or OP-LEFT-BRACKET)
+    and expr[1][expr[1][{base_guard} and SYMBOL_FUNCTION_CALL[text() = 'Sys.info']]]
+    and expr[2][STR_CONST]
+  ")
+  sys_info_cond <- glue("
+    ({sys_info_sub_cond})
+    or (
+      expr[1][{base_guard} and SYMBOL_FUNCTION_CALL[text() = 'tolower']]
+      and count(expr) = 2
+      and expr[2][{sys_info_sub_cond}]
+    )
+  ")
+  supported_sysnames <- c("windows", "darwin", "linux", "sunos", "emscripten")
+
+  extract_literal_strings <- function(node) {
+    if (xml_find_lgl_(node, "boolean(STR_CONST)")) {
+      return(get_r_string(node, "STR_CONST"))
+    }
+    is_c_strs <- xml_find_lgl_(
+      node,
+      glue("boolean(
+        expr[1][{base_guard} and SYMBOL_FUNCTION_CALL[text() = 'c']]
+        and count(expr) >= 2
+        and count(expr) = 1 + count(expr[STR_CONST])
+        and not(EQ_SUB)
+      )")
+    )
+    if (!is_c_strs) {
+      return(character())
+    }
+    get_r_string(xml_find_all_(node, "expr/STR_CONST"))
+  }
+
+  is_supported_os_check <- function(nodes, skips_when_true) {
+    op <- xml_find_chr_(nodes, "string(EQ | NE | SPECIAL[text() = '%in%'])")
+    is_pos_op <- (skips_when_true & op %in% c("==", "%in%")) | (!skips_when_true & op == "!=")
+    out <- logical(length(nodes))
+    for (ii in which(is_pos_op)) {
+      lhs <- xml_find_first_(nodes[[ii]], "expr[1]")
+      rhs <- xml_find_first_(nodes[[ii]], "expr[2]")
+      is_in <- op[ii] == "%in%"
+
+      if (xml_find_lgl_(lhs, glue("boolean({platform_os_cond})"))) {
+        vals <- tolower(extract_literal_strings(rhs))
+        out[ii] <- length(vals) > 0L && all(vals == "windows")
+      } else if (!is_in && xml_find_lgl_(rhs, glue("boolean({platform_os_cond})"))) {
+        vals <- tolower(extract_literal_strings(lhs))
+        out[ii] <- length(vals) > 0L && all(vals == "windows")
+      } else if (xml_find_lgl_(lhs, glue("boolean({sys_info_cond})"))) {
+        key <- get_r_string(lhs, "descendant-or-self::expr[LBB or OP-LEFT-BRACKET]/expr[2]/STR_CONST")
+        vals <- tolower(extract_literal_strings(rhs))
+        out[ii] <- identical(key, "sysname") && length(vals) > 0L && all(vals %in% supported_sysnames)
+      } else if (!is_in && xml_find_lgl_(rhs, glue("boolean({sys_info_cond})"))) {
+        key <- get_r_string(rhs, "descendant-or-self::expr[LBB or OP-LEFT-BRACKET]/expr[2]/STR_CONST")
+        vals <- tolower(extract_literal_strings(lhs))
+        out[ii] <- identical(key, "sysname") && length(vals) > 0L && all(vals %in% supported_sysnames)
+      }
+    }
+    out
+  }
+
   unwrap_parens <- function(nodes) {
     is_paren <- xml_find_lgl_(nodes, paren_xpath)
     while (any(is_paren)) {
@@ -279,6 +345,8 @@ testthat_skip_linter <- function() {
       "Use skip_if_not_installed() instead of checking package availability or version."
     msg[is_r_ver | is_base_pkg_ver] <-
       "Use skip_unless_r() instead of checking the R version."
+    msg[is_supported_os_check(cond_nodes, skips_when_true)] <-
+      "Use skip_on_os() instead of checking the operating system."
     msg
   }
 

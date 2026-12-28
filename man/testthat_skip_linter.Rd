@@ -24,6 +24,8 @@ or inside \code{test_that()}) so skipped tests are tracked and reported by
 \code{\link{R.version}} or calling \code{skip_if_not_installed()} on a base R package
 \item \code{\link[testthat:skip_if_not_installed]{testthat::skip_if_not_installed()}} instead of checking
 \code{\link[=requireNamespace]{requireNamespace()}} or \code{\link[utils:packageVersion]{utils::packageVersion()}}
+\item \code{\link[testthat:skip_on_os]{testthat::skip_on_os()}} instead of checking \code{.Platform$OS.type} or
+\code{Sys.info()[["sysname"]]}
 }
 }
 }
@@ -95,5 +97,5 @@ lint(
 \link{linters} for a complete list of linters available in lintr.
 }
 \section{Tags}{
-\link[=best_practices_linters]{best_practices}, \link[=package_development_linters]{package_development}, \link[=pkg_testthat_linters]{pkg_testthat}, \link[=readability_linters]{readability}
+\link[=best_practices_linters]{best_practices}, \link[=package_development_linters]{package_development}, \link[=pkg_testthat_linters]{pkg_testthat}, \link[=portability_linters]{portability}, \link[=readability_linters]{readability}
 }
