@@ -239,15 +239,15 @@ testthat_skip_linter <- function() {
   ")
 
   platform_os_cond <- "OP-DOLLAR and expr[1][SYMBOL[text() = '.Platform']] and SYMBOL[text() = 'OS.type']"
-  sys_info_sub_cond <- glue("
+  sys_info_sub_cond <- "
     (LBB or OP-LEFT-BRACKET)
-    and expr[1][expr[1][{base_guard} and SYMBOL_FUNCTION_CALL[text() = 'Sys.info']]]
+    and expr[1][expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'Sys.info']]]
     and expr[2][STR_CONST]
-  ")
+  "
   sys_info_cond <- glue("
     ({sys_info_sub_cond})
     or (
-      expr[1][{base_guard} and SYMBOL_FUNCTION_CALL[text() = 'tolower']]
+      expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'tolower']]
       and count(expr) = 2
       and expr[2][{sys_info_sub_cond}]
     )
@@ -260,12 +260,12 @@ testthat_skip_linter <- function() {
     }
     is_c_strs <- xml_find_lgl_(
       node,
-      glue("boolean(
-        expr[1][{base_guard} and SYMBOL_FUNCTION_CALL[text() = 'c']]
+      "boolean(
+        expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'c']]
         and count(expr) >= 2
         and count(expr) = 1 + count(expr[STR_CONST])
         and not(EQ_SUB)
-      )")
+      )"
     )
     if (!is_c_strs) {
       return(character())
