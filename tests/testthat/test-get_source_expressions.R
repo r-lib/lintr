@@ -771,6 +771,40 @@ test_that("a comment preceding a #line directive keeps its enclosing parent (#31
   )
 })
 
+test_that("statements around a #line directive keep their enclosing parent (#3106)", {
+  tmp <- withr::local_tempfile(lines = c("{", "1", '#line 1 "foo.R"', "2", "}"))
+  src_exprs <- get_source_expressions(tmp)
+  skip_unless_r(">= 4.4.0")
+
+  # the braced expression, plus the full-file expression
+  expect_length(src_exprs$expressions, 2L)
+
+  expr <- src_exprs$expressions[[length(src_exprs$expressions)]]
+  expect_identical(
+    xml2::xml_text(xml2::xml_find_all(expr$full_xml_parsed_content, "/exprlist/expr/expr")),
+    c("1", "2")
+  )
+})
+
+test_that("#line directives in large files don't overflow the position encoding (#3106)", {
+  # line number times line width exceeds the integer range
+  lines <- c(strrep("#", 50000L), character(50000L), "{", '#line 1 "foo.R"', "1", "}")
+  tmp <- withr::local_tempfile(lines = lines)
+  # xmlparsedata::xml_parse_data() warns about the same overflow in its start/end attributes
+  src_exprs <- suppressWarnings(get_source_expressions(tmp))
+  skip_unless_r(">= 4.4.0")
+
+  # the comment, the braced expression, plus the full-file expression
+  expect_length(src_exprs$expressions, 3L)
+})
+
 test_that("a #line directive attracts no lints (#3106)", {
-  expect_no_lint('#line 10 "x.R"\n1 + 1\n2 + 2', linters = default_linters)
+  expect_no_lint(
+    trim_some('
+      #line 10 "x.R"
+      1 + 1
+      2 + 2
+    '),
+    linters = default_linters
+  )
 })
