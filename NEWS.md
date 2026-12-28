@@ -17,6 +17,10 @@
 * `object_name_linter()`, `object_length_linter()`, and `namespace_linter()` no longer fail when `lint("", text = ...)` is called with an empty `filename` (#3032, @MichaelChirico).
 * `absolute_path_linter()` and `nonportable_path_linter()` no longer emit `regexpr()` warnings when encountering string literals with non-UTF-8 byte escapes such as `'M\xfcller'` (#2836, @MichaelChirico).
 
+## Changes to default linters
+
+* New default linter `comment_linter()` for the style guide rule that the comment symbol is followed by a space (#1132, @adityaruplaha).
+
 ## New and improved features
 
 * `lint()`:
@@ -29,7 +33,7 @@
 
 ### New linters
 
-* `comment_spacing_linter()` requires a space after the comment marker, as in `# comment` rather than `#comment`. Use `default_style = "one"` to require exactly one space, or `overrides` to set the style per marker (#1132, @adityaruplaha).
+* `comment_linter()` requires a space after the comment marker, as in `# comment` rather than `#comment`. Use `spacing_style = "one"` to require exactly one space, or `spacing_overrides` to set the style per marker (#1132, @adityaruplaha).
 * `expect_shape_linter()` recommends usage of `testthat::expect_shape(x, ...)` over `expect_equal(nrow(x), n)`, `expect_equal(ncol(x), n)`, and `expect_equal(dim(x), d)` (#2893, @MichaelChirico).
 
 ### Linter improvements
