@@ -2,8 +2,9 @@
 #'
 #' Enforces best practices for skipping tests in `{testthat}`:
 #' 1. Do not wrap [testthat::test_that()] in an `if ()` block; call
-#'    [testthat::skip_if()] or [testthat::skip_if_not()] inside `test_that()`
-#'    so skipped tests are tracked and reported by `{testthat}`.
+#'    [testthat::skip_if()] or [testthat::skip_if_not()] (at the top of the file
+#'    or inside `test_that()`) so skipped tests are tracked and reported by
+#'    `{testthat}`.
 #' 2. Do not exit `test_that()` early with `if (...) return()`; use
 #'    `skip_if()` or `skip_if_not()` instead.
 #' 3. Prefer `skip_if()` and `skip_if_not()` over `if (...) skip(...)`.
@@ -75,12 +76,7 @@ testthat_skip_linter <- function() {
     calls[xml_find_lgl_(calls, testthat_guard)]
   }
 
-  quote_funs <- xp_text_in_table(c("quote", "bquote", "expression", "substitute"))
-  test_that_barrier <- glue("
-    FUNCTION
-    or OP-LAMBDA
-    or expr[1][not(OP-DOLLAR or OP-AT) and SYMBOL_FUNCTION_CALL[{quote_funs}]]
-  ")
+  test_that_barrier <- "FUNCTION or OP-LAMBDA"
   nested_test_that_cond <- glue("
     ancestor::expr[expr[1][
       {testthat_guard}
@@ -111,7 +107,6 @@ testthat_skip_linter <- function() {
     res[order(starts[keep])]
   }
 
-  return_scope_blockers <- xp_text_in_table(c("local", "quote", "bquote", "expression", "substitute"))
   is_return_call <- glue("expr[1][{base_guard} and SYMBOL_FUNCTION_CALL[text() = 'return']]")
   if_return_xpath <- glue("
   parent::expr
@@ -122,7 +117,7 @@ testthat_skip_linter <- function() {
         (
           FUNCTION
           or OP-LAMBDA
-          or expr[1][not(OP-DOLLAR or OP-AT) and SYMBOL_FUNCTION_CALL[{return_scope_blockers}]]
+          or expr[1][not(OP-DOLLAR or OP-AT) and SYMBOL_FUNCTION_CALL[text() = 'local']]
         )
         and ancestor::expr[expr[1][
           {testthat_guard}
@@ -205,7 +200,7 @@ testthat_skip_linter <- function() {
         msg_list <- c(
           msg_list,
           rep(
-            "Use skip_if() or skip_if_not() inside test_that() instead of wrapping test_that() in an if () block.",
+            "Use skip_if() or skip_if_not() instead of wrapping test_that() in an if () block.",
             length(if_test_that_expr)
           )
         )

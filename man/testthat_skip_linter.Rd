@@ -10,8 +10,9 @@ testthat_skip_linter()
 Enforces best practices for skipping tests in \code{{testthat}}:
 \enumerate{
 \item Do not wrap \code{\link[testthat:test_that]{testthat::test_that()}} in an \verb{if ()} block; call
-\code{\link[testthat:skip_if]{testthat::skip_if()}} or \code{\link[testthat:skip_if_not]{testthat::skip_if_not()}} inside \code{test_that()}
-so skipped tests are tracked and reported by \code{{testthat}}.
+\code{\link[testthat:skip_if]{testthat::skip_if()}} or \code{\link[testthat:skip_if_not]{testthat::skip_if_not()}} (at the top of the file
+or inside \code{test_that()}) so skipped tests are tracked and reported by
+\code{{testthat}}.
 \item Do not exit \code{test_that()} early with \code{if (...) return()}; use
 \code{skip_if()} or \code{skip_if_not()} instead.
 \item Prefer \code{skip_if()} and \code{skip_if_not()} over \code{if (...) skip(...)}.

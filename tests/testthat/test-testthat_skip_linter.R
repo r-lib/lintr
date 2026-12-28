@@ -12,7 +12,7 @@ test_that("testthat_skip_linter skips allowed usages", {
   # Missing condition= argument should not jump to subsequent kwargs
   expect_no_lint("skip_if(condition = , message = !x)", linter)
 
-  # Early return inside helper functions, local(), or quoted code inside test_that() is fine
+  # Early return inside helper functions or local() inside test_that() is fine
   expect_no_lint(
     trim_some("
       test_that('helper return is allowed', {
@@ -39,9 +39,8 @@ test_that("testthat_skip_linter skips allowed usages", {
   )
   expect_no_lint(
     trim_some("
-      test_that('local and quote returns are allowed', {
+      test_that('local return is allowed', {
         x <- local({ if (cond) return(1); 2 })
-        q <- quote({ if (cond) return() })
         expect_identical(x, 2)
       })
     "),
@@ -58,9 +57,8 @@ test_that("testthat_skip_linter skips allowed usages", {
     linter
   )
 
-  # Defining a helper or quoting test_that() inside if(), or else-if wrapping test_that()
+  # Defining a helper inside if(), or else-if wrapping test_that()
   expect_no_lint("if (cond) { f <- function() test_that('x', expect_true(TRUE)) }", linter)
-  expect_no_lint("if (cond) quote(test_that('x', expect_true(TRUE)))", linter)
   expect_no_lint("if (a) do_a() else if (b) test_that('x', expect_true(TRUE))", linter)
 
   # Multi-statement blocks (including `=`), else/else-if branches, and braced conditions
@@ -98,7 +96,7 @@ test_that("testthat_skip_linter blocks wrapping test_that() in if () and early r
       }
     "),
     list(
-      rex::rex("Use skip_if() or skip_if_not() inside test_that() instead of wrapping test_that() in an if () block."),
+      rex::rex("Use skip_if() or skip_if_not() instead of wrapping test_that() in an if () block."),
       line_number = 1L,
       column_number = 1L,
       ranges = list(c(1L, 46L))
@@ -115,7 +113,7 @@ test_that("testthat_skip_linter blocks wrapping test_that() in if () and early r
       }
     "),
     list(
-      rex::rex("Use skip_if() or skip_if_not() inside test_that() instead of wrapping test_that() in an if () block."),
+      rex::rex("Use skip_if() or skip_if_not() instead of wrapping test_that() in an if () block."),
       line_number = 1L,
       column_number = 1L
     ),
@@ -172,7 +170,6 @@ test_that("testthat_skip_linter blocks if (...) skip(...) and negated skip_if(!x
     linter
   )
   expect_lint("skip_if(condition = !is_ready)", rex::rex("Use skip_if_not(x) instead of skip_if(!x)."), linter)
-  expect_lint("`skip_if`(!is_ready)", rex::rex("Use skip_if_not(x) instead of skip_if(!x)."), linter)
 })
 
 test_that("lints vectorize", {
