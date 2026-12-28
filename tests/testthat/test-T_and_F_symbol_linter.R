@@ -14,6 +14,37 @@ test_that("T_and_F_symbol_linter skips allowed usages", {
   expect_no_lint('quote(italic(F) == "2.35")', linter)
   expect_no_lint("plot(1, main = expression(italic(T)))", linter)
   expect_no_lint("bquote(bold(F) == .(val))", linter)
+  expect_no_lint("base::quote(italic(F))", linter)
+  expect_no_lint("expression(x^{italic(T)})", linter)
+  expect_no_lint("bquote(expr = bold(F))", linter)
+  expect_no_lint("bquote(where = e, bold(F))", linter)
+  expect_no_lint("bquote(splice = TRUE, bold(F))", linter)
+})
+
+test_that("T_and_F_symbol_linter respects code and evaluation boundaries inside quoted calls", {
+  linter <- T_and_F_symbol_linter()
+  msg_true <- "Use TRUE instead of the symbol T."
+  msg_false <- "Use FALSE instead of the symbol F."
+
+  # bquote() unquoting .() and ..() are evaluated at runtime
+  expect_lint("bquote(.(T))", msg_true, linter)
+  expect_lint("bquote(bold(x) == .(f(T)))", msg_true, linter)
+  expect_lint("bquote(c(..(c(T, F))), splice = TRUE)", list(msg_true, msg_false), linter)
+
+  # bquote() non-expr arguments (where, splice) are evaluated at runtime
+  expect_lint("bquote(bold(x), get_env(T))", msg_true, linter)
+  expect_lint("bquote(bold(x), where = get_env(T))", msg_true, linter)
+  expect_lint("bquote(expr = bold(x), get_env(T))", msg_true, linter)
+  expect_lint("bquote(bold(x), parent.frame(), isTRUE(T))", msg_true, linter)
+
+  # code/scope boundaries inside quote()/expression() must not be exempted
+  expect_lint("quote({ x <- c(T, F) })", list(msg_true, msg_false), linter)
+  expect_lint("quote({ x <- 1; italic(F) })", msg_false, linter)
+  expect_lint("quote(function(x) c(T, F))", list(msg_true, msg_false), linter)
+  expect_lint("quote(x$f(T))", msg_true, linter)
+  expect_lint("quote(x$f(g(T)))", msg_true, linter)
+  expect_lint("quote(italic(T) <- 1)", msg_true, linter)
+  expect_lint("expression(quote(T))", msg_true, linter)
 })
 
 test_that("T_and_F_symbol_linter blocks disallowed usages", {
