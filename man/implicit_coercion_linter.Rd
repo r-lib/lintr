@@ -4,21 +4,26 @@
 \alias{implicit_coercion_linter}
 \title{Avoid implicit coercion to logical in \verb{if ()} and \verb{while ()} conditions}
 \usage{
-implicit_coercion_linter(coercers = "anyDuplicated")
+implicit_coercion_linter(
+  coercers = c("anyDuplicated", "bitwAnd", "bitwOr", "bitwXor")
+)
 }
 \arguments{
 \item{coercers}{Character vector of additional function names returning
 numeric or integer values whose direct use in \verb{if ()} or \verb{while ()}
-conditions should be linted. Defaults to \code{"anyDuplicated"}, which does return
-integer, but whose naming \code{any} indicates its suitability for use in logical tests.}
+conditions should be linted. Defaults to
+\code{c("anyDuplicated", "bitwAnd", "bitwOr", "bitwXor")}, which return
+integers, but are commonly used directly as boolean predicates (e.g.,
+checking for duplicates or bitwise flags).}
 }
 \description{
 Relying on implicit numeric-to-logical coercion in conditional expressions
 such as \verb{if (length(x))} or \verb{if (!nchar(s))} can be harder to read and error-prone
 (for instance, negative numbers like \code{-1L} from \code{\link[=regexpr]{regexpr()}} coerce to \code{TRUE},
-and \code{0}-length outputs cause runtime errors). Prefer explicit logical
-comparisons (\code{length(x) > 0L}, \code{length(x) == 0L}) or dedicated functions
-returning logical values directly (\code{\link[=nzchar]{nzchar()}}, \code{\link[=grepl]{grepl()}}, \code{\link[=any]{any()}}, \code{x \%in\% table}).
+and \verb{if (grep(...))} errors on a \code{0}-length output where \code{\link[=grepl]{grepl()}} returns \code{FALSE}).
+Prefer explicit logical comparisons (\code{length(x) > 0L}, \code{length(x) == 0L}) or
+dedicated functions returning logical values directly (\code{\link[=grepl]{grepl()}}, \code{\link[=any]{any()}},
+\code{x \%in\% table}).
 }
 \examples{
 # will produce lints
@@ -28,7 +33,7 @@ lint(
 )
 
 lint(
-  text = "if (!nchar(s)) TRUE",
+  text = 'if (grep("a", x)) TRUE',
   linters = implicit_coercion_linter()
 )
 
@@ -54,7 +59,7 @@ lint(
 )
 
 lint(
-  text = "if (!nzchar(s)) TRUE",
+  text = 'if (grepl("a", x)) TRUE',
   linters = implicit_coercion_linter()
 )
 

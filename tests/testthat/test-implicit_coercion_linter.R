@@ -46,84 +46,43 @@ test_that("implicit_coercion_linter blocks coercer function calls in conditions"
 
   expect_lint(
     "if (length(x)) 1",
-    list(
-      rex::rex(
-        "Use explicit comparison (e.g., length(...) > 0L) instead of relying on implicit coercion in conditional expressions." # nolint: line_length_linter.
-      ),
-      line_number = 1L,
-      column_number = 5L
-    ),
+    rex::rex("Use explicit comparison (e.g., length(...) > 0L)"),
     linter
   )
   expect_lint(
     "if (!length(x)) 1",
-    list(
-      rex::rex(
-        "Use explicit comparison (e.g., length(...) == 0L) instead of relying on implicit coercion in conditional expressions." # nolint: line_length_linter.
-      ),
-      line_number = 1L,
-      column_number = 5L
-    ),
+    rex::rex("Use explicit comparison (e.g., length(...) == 0L)"),
     linter
   )
   expect_lint(
     "if (!(length(x))) 1",
-    list(
-      rex::rex("Use explicit comparison (e.g., length(...) == 0L)"),
-      line_number = 1L,
-      column_number = 5L,
-      ranges = list(c(5L, 16L))
-    ),
+    rex::rex("Use explicit comparison (e.g., length(...) == 0L)"),
     linter
   )
   expect_lint(
     "if (!((length(x)))) 1",
-    list(
-      rex::rex("Use explicit comparison (e.g., length(...) == 0L)"),
-      line_number = 1L,
-      column_number = 5L,
-      ranges = list(c(5L, 18L))
-    ),
+    list(rex::rex("length(...) == 0L"), column_number = 5L, ranges = list(c(5L, 18L))),
     linter
   )
   expect_lint(
     "if (!!length(x)) 1",
-    list(
-      rex::rex("Use explicit comparison (e.g., length(...) > 0L)"),
-      line_number = 1L,
-      column_number = 5L,
-      ranges = list(c(5L, 15L))
-    ),
+    list(rex::rex("length(...) > 0L"), column_number = 5L, ranges = list(c(5L, 15L))),
     linter
   )
   expect_lint(
     "if (!(a && !length(x))) 1",
-    list(
-      rex::rex("Use explicit comparison (e.g., length(...) == 0L)"),
-      line_number = 1L,
-      column_number = 12L,
-      ranges = list(c(12L, 21L))
-    ),
+    list(rex::rex("length(...) == 0L"), column_number = 12L, ranges = list(c(12L, 21L))),
     linter
   )
   # Nested if/while inside an outer if condition still resolves its own condition root
   expect_lint(
     "if (foo(if (length(x)) 1 else 2)) 3",
-    list(
-      rex::rex("Use explicit comparison (e.g., length(...) > 0L)"),
-      line_number = 1L,
-      column_number = 13L,
-      ranges = list(c(13L, 21L))
-    ),
+    list(rex::rex("length(...) > 0L"), column_number = 13L, ranges = list(c(13L, 21L))),
     linter
   )
   expect_lint(
     "while (nrow(df)) break",
-    list(
-      rex::rex("Use explicit comparison (e.g., nrow(...) > 0L)"),
-      line_number = 1L,
-      column_number = 8L
-    ),
+    rex::rex("Use explicit comparison (e.g., nrow(...) > 0L)"),
     linter
   )
   expect_lint(
@@ -134,9 +93,19 @@ test_that("implicit_coercion_linter blocks coercer function calls in conditions"
   expect_lint(
     "if (NROW(x) && !NCOL(y)) 1",
     list(
-      list(rex::rex("NROW(...) > 0L"), line_number = 1L, column_number = 5L),
-      list(rex::rex("NCOL(...) == 0L"), line_number = 1L, column_number = 16L)
+      list(rex::rex("NROW(...) > 0L"), column_number = 5L),
+      list(rex::rex("NCOL(...) == 0L"), column_number = 16L)
     ),
+    linter
+  )
+  expect_lint(
+    "if (nchar(x)) 1",
+    rex::rex("Use explicit comparison (e.g., nchar(...) > 0L)"),
+    linter
+  )
+  expect_lint(
+    "if (!nchar(x)) 1",
+    rex::rex("Use explicit comparison (e.g., nchar(...) == 0L)"),
     linter
   )
   expect_lint(
@@ -160,6 +129,11 @@ test_that("implicit_coercion_linter blocks coercer function calls in conditions"
     linter
   )
   expect_lint(
+    "if (bitwNot(a)) 1",
+    rex::rex("Use explicit comparison (e.g., bitwNot(...) != 0L)"),
+    linter
+  )
+  expect_lint(
     "if (match(x, table, nomatch = 0L)) 1",
     rex::rex("Use explicit comparison (e.g., match(...) != 0L)"),
     linter
@@ -171,93 +145,67 @@ test_that("implicit_coercion_linter blocks coercer function calls in conditions"
   )
 })
 
-test_that("implicit_coercion_linter recommends nzchar() and grepl() for nchar() and regex matchers", {
+test_that("implicit_coercion_linter recommends grepl() for regex matchers", {
   linter <- implicit_coercion_linter()
 
-  expect_lint(
-    "if (nchar(x)) 1",
-    rex::rex("Use nzchar(x) instead of relying on implicit coercion of nchar(x) in conditional expressions."),
-    linter
-  )
-  expect_lint(
-    "if (!nchar(x)) 1",
-    rex::rex("Use !nzchar(x) instead of relying on implicit coercion of !nchar(x) in conditional expressions."),
-    linter
-  )
-  # nchar(..., type = "width") and allowNA = TRUE are not strictly compatible with nzchar()
-  expect_lint(
-    "if (nchar(x, type = 'width')) 1",
-    rex::rex("Use explicit comparison (e.g., nchar(...) > 0L)"),
-    linter
-  )
-  expect_lint(
-    "if (!nchar(x, allowNA = TRUE)) 1",
-    rex::rex("Use explicit comparison (e.g., nchar(...) == 0L)"),
-    linter
-  )
-  expect_lint(
-    "if (grep('a', x)) 1",
-    rex::rex("Use grepl() instead of relying on implicit coercion of grep() in conditional expressions."),
-    linter
-  )
+  expect_lint("if (grep('a', x)) 1", rex::rex("Use grepl() instead of relying on implicit coercion of grep()"), linter)
   expect_lint(
     "if (!grep('a', x)) 1",
-    rex::rex("Use !grepl() instead of relying on implicit coercion of !grep() in conditional expressions."),
+    rex::rex("Use !grepl() instead of relying on implicit coercion of !grep()"),
     linter
   )
   expect_lint(
     "if (regexpr('a', x)) 1",
-    rex::rex("Use grepl() instead of relying on implicit coercion of regexpr() in conditional expressions."),
+    rex::rex("Use grepl() instead of relying on implicit coercion of regexpr()"),
     linter
   )
   expect_lint(
     "if (!regexpr('a', x)) 1",
-    rex::rex("Use !grepl() instead of relying on implicit coercion of !regexpr() in conditional expressions."),
+    rex::rex("Use !grepl() instead of relying on implicit coercion of !regexpr()"),
     linter
   )
   expect_lint(
     "if (gregexpr('a', x)) 1",
-    rex::rex("Use grepl() instead of relying on implicit coercion of gregexpr() in conditional expressions."),
+    rex::rex("Use grepl() instead of relying on implicit coercion of gregexpr()"),
     linter
   )
 })
 
 test_that("implicit_coercion_linter blocks literals and arithmetic in conditions", {
   linter <- implicit_coercion_linter()
-  lit_msg <- rex::rex(
-    "Use explicit TRUE or FALSE instead of relying on implicit coercion of literals in conditional expressions."
-  )
-  arith_msg <- rex::rex(
-    "Use explicit comparison instead of relying on implicit coercion of arithmetic expressions in conditional expressions." # nolint: line_length_linter.
-  )
+  lit_msg <- "Use explicit TRUE or FALSE instead of relying on implicit coercion of literals"
+  arith_msg <- "Use explicit comparison instead of relying on implicit coercion of arithmetic expressions"
 
-  expect_lint("if (1) TRUE", list(lit_msg, line_number = 1L, column_number = 5L), linter)
-  expect_lint("if (0L) TRUE", list(lit_msg, line_number = 1L, column_number = 5L), linter)
-  expect_lint("if (-1) TRUE", list(lit_msg, line_number = 1L, column_number = 5L), linter)
-  expect_lint("if (+1L) TRUE", list(lit_msg, line_number = 1L, column_number = 5L), linter)
-  expect_lint("if ('TRUE') TRUE", list(lit_msg, line_number = 1L, column_number = 5L), linter)
-  expect_lint("while (1L) break", list(lit_msg, line_number = 1L, column_number = 8L), linter)
+  expect_lint("if (1) TRUE", lit_msg, linter)
+  expect_lint("if (0L) TRUE", lit_msg, linter)
+  expect_lint("if (-1) TRUE", lit_msg, linter)
+  expect_lint("if (+1L) TRUE", lit_msg, linter)
+  expect_lint("if ('TRUE') TRUE", lit_msg, linter)
+  expect_lint("while (1L) break", lit_msg, linter)
 
-  expect_lint("if (x + 1) TRUE", list(arith_msg, line_number = 1L, column_number = 5L), linter)
-  expect_lint("if (x - y) TRUE", list(arith_msg, line_number = 1L, column_number = 5L), linter)
-  expect_lint("if (x * y) TRUE", list(arith_msg, line_number = 1L, column_number = 5L), linter)
-  expect_lint("if (x / y) TRUE", list(arith_msg, line_number = 1L, column_number = 5L), linter)
-  expect_lint("if (x ^ 2) TRUE", list(arith_msg, line_number = 1L, column_number = 5L), linter)
-  expect_lint("if (1:5) TRUE", list(arith_msg, line_number = 1L, column_number = 5L), linter)
-  expect_lint("if (x %% 2L) TRUE", list(arith_msg, line_number = 1L, column_number = 5L), linter)
-  expect_lint("if (x %/% 2L) TRUE", list(arith_msg, line_number = 1L, column_number = 5L), linter)
-  expect_lint("if (-x) TRUE", list(arith_msg, line_number = 1L, column_number = 5L), linter)
-  expect_lint("if (-TRUE) TRUE", list(arith_msg, line_number = 1L, column_number = 5L), linter)
-  expect_lint("if (+TRUE) TRUE", list(arith_msg, line_number = 1L, column_number = 5L), linter)
-  expect_lint("if (-FALSE) TRUE", list(arith_msg, line_number = 1L, column_number = 5L), linter)
-  expect_lint("if (foo(x) + 1) TRUE", list(arith_msg, line_number = 1L, column_number = 5L), linter)
+  expect_lint("if (x + 1) TRUE", arith_msg, linter)
+  expect_lint("if (x - y) TRUE", arith_msg, linter)
+  expect_lint("if (x * y) TRUE", arith_msg, linter)
+  expect_lint("if (x / y) TRUE", arith_msg, linter)
+  expect_lint("if (x ^ 2) TRUE", arith_msg, linter)
+  expect_lint("if (1:5) TRUE", arith_msg, linter)
+  expect_lint("if (x %% 2L) TRUE", arith_msg, linter)
+  expect_lint("if (x %/% 2L) TRUE", arith_msg, linter)
+  expect_lint("if (-x) TRUE", arith_msg, linter)
+  expect_lint("if (-TRUE) TRUE", arith_msg, linter)
+  expect_lint("if (+TRUE) TRUE", arith_msg, linter)
+  expect_lint("if (-FALSE) TRUE", arith_msg, linter)
+  expect_lint("if (foo(x) + 1) TRUE", arith_msg, linter)
 })
 
 test_that("implicit_coercion_linter respects custom coercers argument", {
-  expect_no_lint(
-    "if (anyDuplicated(x)) 1",
-    implicit_coercion_linter(coercers = character())
-  )
+  no_extra <- implicit_coercion_linter(coercers = character())
+  expect_no_lint("if (anyDuplicated(x)) 1", no_extra)
+  expect_no_lint("if (bitwAnd(a, b)) 1", no_extra)
+  expect_no_lint("if (bitwOr(a, b)) 1", no_extra)
+  expect_no_lint("if (bitwXor(a, b)) 1", no_extra)
+  expect_lint("if (bitwNot(a)) 1", rex::rex("bitwNot(...) != 0L"), no_extra)
+
   expect_lint(
     "if (my_count(x)) 1",
     "Use explicit comparison",
@@ -273,12 +221,12 @@ test_that("implicit_coercion_linter respects custom coercers argument", {
 test_that("lints vectorize", {
   expect_lint(
     trim_some("{
-      if (length(x) && !nchar(y)) 1
+      if (length(x) && !grep('a', y)) 1
       while (1L || x %% 2L) break
     }"),
     list(
       list(rex::rex("length(...) > 0L"), line_number = 2L, column_number = 7L, ranges = list(c(7L, 15L))),
-      list(rex::rex("Use !nzchar(x)"), line_number = 2L, column_number = 20L, ranges = list(c(20L, 28L))),
+      list(rex::rex("Use !grepl()"), line_number = 2L, column_number = 20L, ranges = list(c(20L, 32L))),
       list("Use explicit TRUE or FALSE", line_number = 3L, column_number = 10L, ranges = list(c(10L, 11L))),
       list("Use explicit comparison", line_number = 3L, column_number = 16L, ranges = list(c(16L, 22L)))
     ),

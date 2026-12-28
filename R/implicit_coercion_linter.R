@@ -3,14 +3,17 @@
 #' Relying on implicit numeric-to-logical coercion in conditional expressions
 #'   such as `if (length(x))` or `if (!nchar(s))` can be harder to read and error-prone
 #'   (for instance, negative numbers like `-1L` from [regexpr()] coerce to `TRUE`,
-#'   and `0`-length outputs cause runtime errors). Prefer explicit logical
-#'   comparisons (`length(x) > 0L`, `length(x) == 0L`) or dedicated functions
-#'   returning logical values directly ([nzchar()], [grepl()], [any()], `x %in% table`).
+#'   and `if (grep(...))` errors on a `0`-length output where [grepl()] returns `FALSE`).
+#'   Prefer explicit logical comparisons (`length(x) > 0L`, `length(x) == 0L`) or
+#'   dedicated functions returning logical values directly ([grepl()], [any()],
+#'   `x %in% table`).
 #'
 #' @param coercers Character vector of additional function names returning
 #'   numeric or integer values whose direct use in `if ()` or `while ()`
-#'   conditions should be linted. Defaults to `"anyDuplicated"`, which does return
-#'   integer, but whose naming `any` indicates its suitability for use in logical tests.
+#'   conditions should be linted. Defaults to
+#'   `c("anyDuplicated", "bitwAnd", "bitwOr", "bitwXor")`, which return
+#'   integers, but are commonly used directly as boolean predicates (e.g.,
+#'   checking for duplicates or bitwise flags).
 #'
 #' @examples
 #' # will produce lints
@@ -20,7 +23,7 @@
 #' )
 #'
 #' lint(
-#'   text = "if (!nchar(s)) TRUE",
+#'   text = 'if (grep("a", x)) TRUE',
 #'   linters = implicit_coercion_linter()
 #' )
 #'
@@ -46,7 +49,7 @@
 #' )
 #'
 #' lint(
-#'   text = "if (!nzchar(s)) TRUE",
+#'   text = 'if (grepl("a", x)) TRUE',
 #'   linters = implicit_coercion_linter()
 #' )
 #'
@@ -73,7 +76,7 @@
 #' - [implicit_integer_linter()]
 #' - <https://style.tidyverse.org/syntax.html#if-statements>
 #' @export
-implicit_coercion_linter <- function(coercers = "anyDuplicated") {
+implicit_coercion_linter <- function(coercers = c("anyDuplicated", "bitwAnd", "bitwOr", "bitwXor")) {
   if (!is.character(coercers)) {
     cli_abort("{.arg coercers} must be a character vector.")
   }
@@ -82,7 +85,7 @@ implicit_coercion_linter <- function(coercers = "anyDuplicated") {
     "length", "lengths", "nrow", "ncol", "NROW", "NCOL", "dim",
     "nchar",
     "sum", "prod",
-    "bitwAnd", "bitwOr", "bitwXor", "bitwNot", "bitwShiftL", "bitwShiftR",
+    "bitwNot", "bitwShiftL", "bitwShiftR",
     "match", "grep", "regexpr", "gregexpr",
     "diff"
   )
@@ -136,13 +139,6 @@ implicit_coercion_linter <- function(coercers = "anyDuplicated") {
     count(ancestor::expr[OP-EXCLAMATION])
     - count(ancestor::expr[{non_neg_wrapper}][1]/ancestor-or-self::expr[OP-EXCLAMATION])
   ")
-  # nchar(., type = "width") and nchar(., allowNA = TRUE) are not strictly compatible with nzchar()
-  nchar_incompat_xpath <- "
-    boolean(SYMBOL_SUB[
-      (text() = 'type' and following-sibling::expr[1]/STR_CONST[contains(text(), 'width')])
-      or (text() = 'allowNA' and following-sibling::expr[1]/NUM_CONST[text() = 'TRUE'])
-    ])
-  "
 
   get_lint_message <- function(bad_expr, is_call, is_literal, is_arith, is_negated) {
     msg <- character(length(bad_expr))
@@ -164,11 +160,6 @@ implicit_coercion_linter <- function(coercers = "anyDuplicated") {
       # nolint next: line_length_linter.
       "Use explicit comparison (e.g., %s(...) %s) instead of relying on implicit coercion in conditional expressions.",
       fn_name, comparator
-    )
-    is_nchar <- fn_name == "nchar" & !xml_find_lgl_(call_nodes, nchar_incompat_xpath)
-    call_msg[is_nchar] <- sprintf(
-      "Use %1$snzchar(x) instead of relying on implicit coercion of %1$snchar(x) in conditional expressions.",
-      exclamation[is_nchar]
     )
     is_grep <- fn_name %in% c("grep", "regexpr", "gregexpr")
     call_msg[is_grep] <- sprintf(
