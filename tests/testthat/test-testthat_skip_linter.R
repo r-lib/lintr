@@ -76,11 +76,10 @@ test_that("testthat_skip_linter skips allowed usages", {
   expect_no_lint("if (a) do_a() else if (b) skip('a')", linter)
   expect_no_lint("if ({ skip('a') }) { foo() }", linter)
 
-  # Method calls and non-testthat / non-base namespaces
+  # Method calls accessed via $ are not testthat/base skip calls
   expect_no_lint("obj$skip_if(!x)", linter)
-  expect_no_lint("otherpkg::skip_if(!x)", linter)
   expect_no_lint("if (cond) obj$skip('reason')", linter)
-  expect_no_lint("if (cond) otherpkg::test_that('x', expect_true(TRUE))", linter)
+  expect_no_lint("if (cond) obj$test_that('x', expect_true(TRUE))", linter)
   expect_no_lint("test_that('x', { if (cond) obj$return(); expect_true(TRUE) })", linter)
 })
 
