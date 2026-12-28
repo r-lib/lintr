@@ -34,7 +34,6 @@ test_that("expect_no_condition_linter skips allowed usages", {
   # Pipe placeholders and exposition pipe (%$%)
   expect_no_lint("df %$% expect_error(NA)", linter)
   expect_no_lint("'boom' %>% expect_error(NA, .)", linter)
-  expect_no_lint("'my_error' |> expect_error(NA, class = _)", linter)
   expect_no_lint("'my_error' %>% expect_error(NA, class = .)", linter)
   # Nested '.' still inserts LHS as first argument, so NA is positional arg 3 (class=)
   expect_no_lint("foo() %>% expect_error(bar(.), NA)", linter)
@@ -134,16 +133,6 @@ test_that("expect_no_condition_linter handles named arguments, namespaces, and p
     linter
   )
   expect_lint(
-    "foo() |> expect_error(object = _, NA)",
-    rex::rex("expect_no_error(x) is better than expect_error(x, NA)."),
-    linter
-  )
-  expect_lint(
-    "'my_error' |> expect_error(foo(), NA, class = _)",
-    rex::rex("expect_no_error(x) is better than expect_error(x, NA)."),
-    linter
-  )
-  expect_lint(
     "foo() %>% expect_warning(NA)",
     rex::rex("expect_no_warning(x) is better than expect_warning(x, NA)."),
     linter
@@ -160,6 +149,23 @@ test_that("expect_no_condition_linter handles named arguments, namespaces, and p
   )
   expect_lint(
     "df %$% expect_error(foo(x), NA)",
+    rex::rex("expect_no_error(x) is better than expect_error(x, NA)."),
+    linter
+  )
+})
+
+test_that("expect_no_condition_linter handles native pipe placeholders", {
+  skip_unless_r(">= 4.2.0")
+  linter <- expect_no_condition_linter()
+
+  expect_no_lint("'my_error' |> expect_error(NA, class = _)", linter)
+  expect_lint(
+    "foo() |> expect_error(object = _, NA)",
+    rex::rex("expect_no_error(x) is better than expect_error(x, NA)."),
+    linter
+  )
+  expect_lint(
+    "'my_error' |> expect_error(foo(), NA, class = _)",
     rex::rex("expect_no_error(x) is better than expect_error(x, NA)."),
     linter
   )
