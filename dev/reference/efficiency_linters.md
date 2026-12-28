@@ -18,6 +18,8 @@ The following linters are tagged with 'efficiency':
 
 - [`boolean_arithmetic_linter`](https://lintr.r-lib.org/dev/reference/boolean_arithmetic_linter.md)
 
+- [`can_coerce_linter`](https://lintr.r-lib.org/dev/reference/can_coerce_linter.md)
+
 - [`consecutive_mutate_linter`](https://lintr.r-lib.org/dev/reference/consecutive_mutate_linter.md)
 
 - [`fixed_regex_linter`](https://lintr.r-lib.org/dev/reference/fixed_regex_linter.md)

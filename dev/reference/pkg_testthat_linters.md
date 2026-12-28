@@ -25,6 +25,8 @@ The following linters are tagged with 'pkg_testthat':
 
 - [`expect_named_linter`](https://lintr.r-lib.org/dev/reference/expect_named_linter.md)
 
+- [`expect_no_condition_linter`](https://lintr.r-lib.org/dev/reference/expect_no_condition_linter.md)
+
 - [`expect_not_linter`](https://lintr.r-lib.org/dev/reference/expect_not_linter.md)
 
 - [`expect_null_linter`](https://lintr.r-lib.org/dev/reference/expect_null_linter.md)

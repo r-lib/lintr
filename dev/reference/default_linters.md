@@ -37,6 +37,8 @@ The following linters are tagged with 'default':
 
 - [`function_left_parentheses_linter`](https://lintr.r-lib.org/dev/reference/function_left_parentheses_linter.md)
 
+- [`implicit_coercion_linter`](https://lintr.r-lib.org/dev/reference/implicit_coercion_linter.md)
+
 - [`indentation_linter`](https://lintr.r-lib.org/dev/reference/indentation_linter.md)
 
 - [`infix_spaces_linter`](https://lintr.r-lib.org/dev/reference/infix_spaces_linter.md)

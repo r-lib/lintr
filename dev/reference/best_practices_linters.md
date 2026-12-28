@@ -20,6 +20,8 @@ The following linters are tagged with 'best_practices':
 
 - [`boolean_arithmetic_linter`](https://lintr.r-lib.org/dev/reference/boolean_arithmetic_linter.md)
 
+- [`can_coerce_linter`](https://lintr.r-lib.org/dev/reference/can_coerce_linter.md)
+
 - [`class_equals_linter`](https://lintr.r-lib.org/dev/reference/class_equals_linter.md)
 
 - [`coalesce_linter`](https://lintr.r-lib.org/dev/reference/coalesce_linter.md)
@@ -43,6 +45,8 @@ The following linters are tagged with 'best_practices':
 - [`expect_length_linter`](https://lintr.r-lib.org/dev/reference/expect_length_linter.md)
 
 - [`expect_named_linter`](https://lintr.r-lib.org/dev/reference/expect_named_linter.md)
+
+- [`expect_no_condition_linter`](https://lintr.r-lib.org/dev/reference/expect_no_condition_linter.md)
 
 - [`expect_not_linter`](https://lintr.r-lib.org/dev/reference/expect_not_linter.md)
 
@@ -71,6 +75,8 @@ The following linters are tagged with 'best_practices':
 - [`ifelse_censor_linter`](https://lintr.r-lib.org/dev/reference/ifelse_censor_linter.md)
 
 - [`implicit_assignment_linter`](https://lintr.r-lib.org/dev/reference/implicit_assignment_linter.md)
+
+- [`implicit_coercion_linter`](https://lintr.r-lib.org/dev/reference/implicit_coercion_linter.md)
 
 - [`implicit_integer_linter`](https://lintr.r-lib.org/dev/reference/implicit_integer_linter.md)
 

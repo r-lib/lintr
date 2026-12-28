@@ -18,6 +18,8 @@ The following linters are tagged with 'robustness':
 
 - [`backport_linter`](https://lintr.r-lib.org/dev/reference/backport_linter.md)
 
+- [`can_coerce_linter`](https://lintr.r-lib.org/dev/reference/can_coerce_linter.md)
+
 - [`class_equals_linter`](https://lintr.r-lib.org/dev/reference/class_equals_linter.md)
 
 - [`download_file_linter`](https://lintr.r-lib.org/dev/reference/download_file_linter.md)
@@ -25,6 +27,8 @@ The following linters are tagged with 'robustness':
 - [`equals_na_linter`](https://lintr.r-lib.org/dev/reference/equals_na_linter.md)
 
 - [`for_loop_index_linter`](https://lintr.r-lib.org/dev/reference/for_loop_index_linter.md)
+
+- [`implicit_coercion_linter`](https://lintr.r-lib.org/dev/reference/implicit_coercion_linter.md)
 
 - [`missing_package_linter`](https://lintr.r-lib.org/dev/reference/missing_package_linter.md)
 

@@ -20,13 +20,13 @@ discovery; see also
 The following tags exist:
 
 - [best_practices](https://lintr.r-lib.org/dev/reference/best_practices_linters.md)
-  (66 linters)
+  (69 linters)
 
 - [common_mistakes](https://lintr.r-lib.org/dev/reference/common_mistakes_linters.md)
   (13 linters)
 
 - [configurable](https://lintr.r-lib.org/dev/reference/configurable_linters.md)
-  (44 linters)
+  (45 linters)
 
 - [consistency](https://lintr.r-lib.org/dev/reference/consistency_linters.md)
   (33 linters)
@@ -35,33 +35,33 @@ The following tags exist:
   (7 linters)
 
 - [default](https://lintr.r-lib.org/dev/reference/default_linters.md)
-  (26 linters)
+  (27 linters)
 
 - [efficiency](https://lintr.r-lib.org/dev/reference/efficiency_linters.md)
-  (30 linters)
+  (31 linters)
 
 - [executing](https://lintr.r-lib.org/dev/reference/executing_linters.md)
   (6 linters)
 
 - [package_development](https://lintr.r-lib.org/dev/reference/package_development_linters.md)
-  (15 linters)
+  (16 linters)
 
 - [pkg_testthat](https://lintr.r-lib.org/dev/reference/pkg_testthat_linters.md)
-  (13 linters)
+  (14 linters)
 
 - [portability](https://lintr.r-lib.org/dev/reference/portability_linters.md)
   (9 linters)
 
 - [readability](https://lintr.r-lib.org/dev/reference/readability_linters.md)
-  (67 linters)
+  (69 linters)
 
 - [regex](https://lintr.r-lib.org/dev/reference/regex_linters.md) (4
   linters)
 
 - [robustness](https://lintr.r-lib.org/dev/reference/robustness_linters.md)
-  (19 linters)
+  (21 linters)
 
-- [style](https://lintr.r-lib.org/dev/reference/style_linters.md) (40
+- [style](https://lintr.r-lib.org/dev/reference/style_linters.md) (41
   linters)
 
 - [tidy_design](https://lintr.r-lib.org/dev/reference/tidy_design_linters.md)
@@ -94,6 +94,9 @@ The following linters exist:
 
 - [`brace_linter`](https://lintr.r-lib.org/dev/reference/brace_linter.md)
   (tags: configurable, default, readability, style)
+
+- [`can_coerce_linter`](https://lintr.r-lib.org/dev/reference/can_coerce_linter.md)
+  (tags: best_practices, efficiency, robustness)
 
 - [`class_equals_linter`](https://lintr.r-lib.org/dev/reference/class_equals_linter.md)
   (tags: best_practices, consistency, robustness)
@@ -153,6 +156,9 @@ The following linters exist:
 - [`expect_named_linter`](https://lintr.r-lib.org/dev/reference/expect_named_linter.md)
   (tags: best_practices, package_development, pkg_testthat, readability)
 
+- [`expect_no_condition_linter`](https://lintr.r-lib.org/dev/reference/expect_no_condition_linter.md)
+  (tags: best_practices, package_development, pkg_testthat, readability)
+
 - [`expect_not_linter`](https://lintr.r-lib.org/dev/reference/expect_not_linter.md)
   (tags: best_practices, package_development, pkg_testthat, readability)
 
@@ -201,6 +207,10 @@ The following linters exist:
 
 - [`implicit_assignment_linter`](https://lintr.r-lib.org/dev/reference/implicit_assignment_linter.md)
   (tags: best_practices, configurable, readability, style)
+
+- [`implicit_coercion_linter`](https://lintr.r-lib.org/dev/reference/implicit_coercion_linter.md)
+  (tags: best_practices, configurable, default, readability, robustness,
+  style)
 
 - [`implicit_integer_linter`](https://lintr.r-lib.org/dev/reference/implicit_integer_linter.md)
   (tags: best_practices, configurable, consistency, style)

@@ -37,6 +37,8 @@ The following linters are tagged with 'readability':
 
 - [`expect_named_linter`](https://lintr.r-lib.org/dev/reference/expect_named_linter.md)
 
+- [`expect_no_condition_linter`](https://lintr.r-lib.org/dev/reference/expect_no_condition_linter.md)
+
 - [`expect_not_linter`](https://lintr.r-lib.org/dev/reference/expect_not_linter.md)
 
 - [`expect_shape_linter`](https://lintr.r-lib.org/dev/reference/expect_shape_linter.md)
@@ -56,6 +58,8 @@ The following linters are tagged with 'readability':
 - [`if_switch_linter`](https://lintr.r-lib.org/dev/reference/if_switch_linter.md)
 
 - [`implicit_assignment_linter`](https://lintr.r-lib.org/dev/reference/implicit_assignment_linter.md)
+
+- [`implicit_coercion_linter`](https://lintr.r-lib.org/dev/reference/implicit_coercion_linter.md)
 
 - [`indentation_linter`](https://lintr.r-lib.org/dev/reference/indentation_linter.md)
 

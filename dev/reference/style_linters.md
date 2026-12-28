@@ -31,6 +31,8 @@ The following linters are tagged with 'style':
 
 - [`implicit_assignment_linter`](https://lintr.r-lib.org/dev/reference/implicit_assignment_linter.md)
 
+- [`implicit_coercion_linter`](https://lintr.r-lib.org/dev/reference/implicit_coercion_linter.md)
+
 - [`implicit_integer_linter`](https://lintr.r-lib.org/dev/reference/implicit_integer_linter.md)
 
 - [`indentation_linter`](https://lintr.r-lib.org/dev/reference/indentation_linter.md)

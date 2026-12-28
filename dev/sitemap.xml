@@ -25,6 +25,7 @@
 <url><loc>https://lintr.r-lib.org/dev/reference/best_practices_linters.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/boolean_arithmetic_linter.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/brace_linter.html</loc></url>
+<url><loc>https://lintr.r-lib.org/dev/reference/can_coerce_linter.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/checkstyle_output.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/class_equals_linter.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/clear_cache.html</loc></url>
@@ -59,6 +60,7 @@
 <url><loc>https://lintr.r-lib.org/dev/reference/expect_lint.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/expect_lint_free.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/expect_named_linter.html</loc></url>
+<url><loc>https://lintr.r-lib.org/dev/reference/expect_no_condition_linter.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/expect_not_linter.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/expect_null_linter.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/expect_s3_class_linter.html</loc></url>
@@ -79,6 +81,7 @@
 <url><loc>https://lintr.r-lib.org/dev/reference/if_switch_linter.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/ifelse_censor_linter.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/implicit_assignment_linter.html</loc></url>
+<url><loc>https://lintr.r-lib.org/dev/reference/implicit_coercion_linter.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/implicit_integer_linter.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/indentation_linter.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/index.html</loc></url>

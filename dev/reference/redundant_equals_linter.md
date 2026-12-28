@@ -21,6 +21,8 @@ redundant_equals_linter()
 
 - [`outer_negation_linter()`](https://lintr.r-lib.org/dev/reference/outer_negation_linter.md)
 
+- [`implicit_coercion_linter()`](https://lintr.r-lib.org/dev/reference/implicit_coercion_linter.md)
+
 ## Tags
 
 [best_practices](https://lintr.r-lib.org/dev/reference/best_practices_linters.md),
