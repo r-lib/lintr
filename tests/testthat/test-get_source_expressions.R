@@ -798,7 +798,7 @@ test_that("#line directives in large files don't overflow the position encoding 
   expect_length(src_exprs$expressions, 3L)
 })
 
-test_that("a #line directive attracts no lints (#3106)", {
+test_that("a #line directive attracts no lints (#3106)", { # nofuzz: comment_injection
   expect_no_lint(
     trim_some('
       #line 10 "x.R"
