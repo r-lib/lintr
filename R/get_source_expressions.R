@@ -695,11 +695,11 @@ fix_line_directives <- function(pc) {
 
 # Before r90434 (PR#19137), R does not treat LINE_DIRECTIVE as comment-like when assigning parents.
 #   A directive nested in a block is left an orphan (parent 0), and a comment whose next token is a
-#   directive is bound to that directive (parent -<directive id>). The statements before and after a
-#   directive in a block can be left orphans, too. Either way a positionally nested node is reported
-#   with parent <= 0, so top_level_expressions() counts it while xmlparsedata::xml_parse_data(),
-#   which nests by source position, emits no matching /exprlist/* node, and zipping the two errors
-#   (#3106).
+#   directive is bound to that directive (parent -<directive id>). Before r91175 (PR#19439), the
+#   statements before and after a directive in a block can be left orphans, too. Either way a
+#   positionally nested node is reported with parent <= 0, so top_level_expressions() counts it while
+#   xmlparsedata::xml_parse_data(), which nests by source position, emits no matching /exprlist/*
+#   node, and zipping the two errors (#3106).
 # TODO(R>=4.7.0): remove this
 fix_line_directive_parents <- function(pc) {
   # Encode positions as xml_parse_data() does, so the parent assigned here always agrees with where
