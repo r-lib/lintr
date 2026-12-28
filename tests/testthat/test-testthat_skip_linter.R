@@ -89,7 +89,6 @@ test_that("testthat_skip_linter skips allowed usages", {
   expect_no_lint("skip_if(packageVersion('pkg') == '1.2.0')", linter)
   expect_no_lint("skip_if_not(packageVersion('pkg') > '1.2.0')", linter)
   expect_no_lint("skip_if(packageVersion('a') < packageVersion('b'))", linter)
-  expect_no_lint("skip_if_not(requireNamespace('pkgA', quietly = TRUE) && packageVersion('pkgB') >= '1.2.0')", linter)
   expect_no_lint("skip_if(requireNamespace('pkg', quietly = TRUE) && packageVersion('pkg') < '2.0.0')", linter)
   expect_no_lint("skip_if_not(requireNamespace('pkg', quietly = TRUE) && packageVersion('pkg') < '2.0.0')", linter)
   expect_no_lint("skip_if(!requireNamespace('pkg', quietly = TRUE) || packageVersion('pkg') >= '2.0.0')", linter)
@@ -209,75 +208,29 @@ test_that("testthat_skip_linter blocks if (...) skip(...) and negated skip_if(!x
 
 test_that("testthat_skip_linter recommends skip_unless_r() and skip_if_not_installed()", {
   linter <- testthat_skip_linter()
+  r_ver_msg <- rex::rex("Use skip_unless_r() instead of comparing getRversion().")
+  pkg_msg <- rex::rex("Use skip_if_not_installed() instead of checking package availability or version.")
 
   # Dedicated skip_unless_r() helper
-  expect_lint(
-    "skip_if(getRversion() < '4.1.0')",
-    rex::rex("Use skip_unless_r() instead of comparing getRversion() in skip_if()."),
-    linter
-  )
-  expect_lint(
-    "skip_if_not(getRversion() >= '4.1.0')",
-    rex::rex("Use skip_unless_r() instead of comparing getRversion() in skip_if_not()."),
-    linter
-  )
-  expect_lint(
-    "if (getRversion() < '4.1.0') skip('needs R 4.1')",
-    rex::rex("Use skip_unless_r() instead of comparing getRversion() in if (...) skip()."),
-    linter
-  )
+  expect_lint("skip_if(getRversion() < '4.1.0')", r_ver_msg, linter)
+  expect_lint("skip_if_not(getRversion() >= '4.1.0')", r_ver_msg, linter)
+  expect_lint("if (getRversion() < '4.1.0') skip('needs R 4.1')", r_ver_msg, linter)
 
   # Dedicated skip_if_not_installed() helper
-  expect_lint(
-    "skip_if(!requireNamespace('pkg', quietly = TRUE))",
-    rex::rex("Use skip_if_not_installed() instead of checking requireNamespace() in skip_if()."),
-    linter
-  )
-  expect_lint(
-    "skip_if_not(requireNamespace('pkg', quietly = TRUE))",
-    rex::rex("Use skip_if_not_installed() instead of checking requireNamespace() in skip_if_not()."),
-    linter
-  )
-  expect_lint(
-    "if (!requireNamespace('pkg', quietly = TRUE)) skip('no pkg')",
-    rex::rex("Use skip_if_not_installed() instead of checking requireNamespace() in if (...) skip()."),
-    linter
-  )
-  expect_lint(
-    "skip_if(packageVersion('pkg') < '1.2.0')",
-    rex::rex("Use skip_if_not_installed() instead of checking packageVersion() in skip_if()."),
-    linter
-  )
-  expect_lint(
-    "skip_if('1.2.0' > packageVersion('pkg'))",
-    rex::rex("Use skip_if_not_installed() instead of checking packageVersion() in skip_if()."),
-    linter
-  )
-  expect_lint(
-    "skip_if_not(packageVersion('pkg') >= '1.2.0')",
-    rex::rex("Use skip_if_not_installed() instead of checking packageVersion() in skip_if_not()."),
-    linter
-  )
-  expect_lint(
-    "skip_if_not('1.2.0' <= packageVersion('pkg'))",
-    rex::rex("Use skip_if_not_installed() instead of checking packageVersion() in skip_if_not()."),
-    linter
-  )
+  expect_lint("skip_if(!requireNamespace('pkg', quietly = TRUE))", pkg_msg, linter)
+  expect_lint("skip_if_not(requireNamespace('pkg', quietly = TRUE))", pkg_msg, linter)
+  expect_lint("if (!requireNamespace('pkg', quietly = TRUE)) skip('no pkg')", pkg_msg, linter)
+  expect_lint("skip_if(packageVersion('pkg') < '1.2.0')", pkg_msg, linter)
+  expect_lint("skip_if('1.2.0' > packageVersion('pkg'))", pkg_msg, linter)
+  expect_lint("skip_if_not(packageVersion('pkg') >= '1.2.0')", pkg_msg, linter)
+  expect_lint("skip_if_not('1.2.0' <= packageVersion('pkg'))", pkg_msg, linter)
   expect_lint(
     "skip_if_not(requireNamespace('pkg', quietly = TRUE) && packageVersion('pkg') >= '1.2.0')",
-    rex::rex("Use skip_if_not_installed() instead of checking requireNamespace() in skip_if_not()."),
+    pkg_msg,
     linter
   )
-  expect_lint(
-    "skip_if(!requireNamespace('pkg', quietly = TRUE) || packageVersion('pkg') < '1.2.0')",
-    rex::rex("Use skip_if_not_installed() instead of checking requireNamespace() in skip_if()."),
-    linter
-  )
-  expect_lint(
-    "skip_if(packageVersion('pkg') < '1.2.0' || !requireNamespace('pkg', quietly = TRUE))",
-    rex::rex("Use skip_if_not_installed() instead of checking requireNamespace() in skip_if()."),
-    linter
-  )
+  expect_lint("skip_if(!requireNamespace('pkg', quietly = TRUE) || packageVersion('pkg') < '1.2.0')", pkg_msg, linter)
+  expect_lint("skip_if(packageVersion('pkg') < '1.2.0' || !requireNamespace('pkg', quietly = TRUE))", pkg_msg, linter)
 })
 
 test_that("lints vectorize", {

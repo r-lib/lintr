@@ -20,8 +20,7 @@ or inside \code{test_that()}) so skipped tests are tracked and reported by
 \code{skip_if_not(!x)}.
 \item Prefer dedicated \code{{testthat}} helpers over manual condition checks:
 \itemize{
-\item \code{\link[testthat:skip_unless_r]{testthat::skip_unless_r()}} (introduced in \code{{testthat}} 3.3.0) instead
-of comparing \code{\link[=getRversion]{getRversion()}}
+\item \code{\link[testthat:skip_unless_r]{testthat::skip_unless_r()}} instead of comparing \code{\link[=getRversion]{getRversion()}}
 \item \code{\link[testthat:skip_if_not_installed]{testthat::skip_if_not_installed()}} instead of checking
 \code{\link[=requireNamespace]{requireNamespace()}} or \code{\link[utils:packageVersion]{utils::packageVersion()}}
 }

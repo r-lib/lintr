@@ -11,8 +11,7 @@
 #' 4. Prefer `skip_if_not(x)` over `skip_if(!x)` and `skip_if(x)` over
 #'    `skip_if_not(!x)`.
 #' 5. Prefer dedicated `{testthat}` helpers over manual condition checks:
-#'    - [testthat::skip_unless_r()] (introduced in `{testthat}` 3.3.0) instead
-#'      of comparing [getRversion()]
+#'    - [testthat::skip_unless_r()] instead of comparing [getRversion()]
 #'    - [testthat::skip_if_not_installed()] instead of checking
 #'      [requireNamespace()] or [utils::packageVersion()]
 #'
@@ -82,7 +81,6 @@
 #' @evalRd rd_tags("testthat_skip_linter")
 #' @seealso [linters] for a complete list of linters available in lintr.
 #' @export
-# nolint next: cyclocomp_linter. Helpers in factory inflate complexity (gaborcsardi/cyclocomp#30).
 testthat_skip_linter <- function() {
   not_kwarg_cond <- "not(preceding-sibling::*[not(self::COMMENT)][1][self::EQ_SUB])"
   # Count all non-brace/comment/semicolon children so `=` assignments (`expr_or_assign_or_help`) are included
@@ -144,161 +142,51 @@ testthat_skip_linter <- function() {
   | parent::expr[not(expr[1]/OP-DOLLAR) and not(SYMBOL_SUB[text() = 'condition'])]/expr[{not_kwarg_cond}][2]
   ")
 
-  extract_arg_expr <- function(call_nodes, arg_name) {
-    xml_find_first_(
-      call_nodes,
-      glue("
-        expr[
-          preceding-sibling::*[not(self::COMMENT)][1][self::EQ_SUB]
-            /preceding-sibling::*[not(self::COMMENT)][1][self::SYMBOL_SUB[text() = '{arg_name}']]
-        ]
-        | self::expr[not(SYMBOL_SUB[text() = '{arg_name}'])]/expr[{not_kwarg_cond}][2]
-      ")
+  single_outer_neg_xpath <- "
+    boolean(
+      *[not(self::COMMENT)][1][self::OP-EXCLAMATION]
+      and not(expr[1][*[not(self::COMMENT)][1][self::OP-EXCLAMATION]])
     )
-  }
-
-  is_neg_or_paren_xpath <- "
-  boolean(self::expr[
-    *[not(self::COMMENT)][1][self::OP-LEFT-PAREN or self::OP-EXCLAMATION]
-    and count(expr) = 1
-  ])
   "
-  is_single_outer_neg_xpath <- "
-  boolean(
-    *[not(self::COMMENT)][1][self::OP-EXCLAMATION]
-    and not(expr[1][*[not(self::COMMENT)][1][self::OP-EXCLAMATION]])
-  )
-  "
-
-  unwrap_negation_and_parens <- function(nodes, skips_when_true) {
-    needs_unwrap <- xml_find_lgl_(nodes, is_neg_or_paren_xpath)
-    while (any(needs_unwrap)) {
-      idx <- which(needs_unwrap)
-      is_bang <- xml_find_lgl_(nodes[idx], "boolean(*[not(self::COMMENT)][1][self::OP-EXCLAMATION])")
-      skips_when_true[idx[is_bang]] <- !skips_when_true[idx[is_bang]]
-      nodes[idx] <- xml_find_first_(nodes[idx], "expr")
-      needs_unwrap <- xml_find_lgl_(nodes, is_neg_or_paren_xpath)
-    }
-    list(nodes = nodes, skips_when_true = skips_when_true)
-  }
 
   r_version_xpath <- "
-  boolean(
-    (LT or LE or GT or GE or EQ or NE)
-    and expr[expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'getRversion']]]
-  )
+    boolean(
+      (LT or LE or GT or GE or EQ or NE)
+      and expr[expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'getRversion']]]
+    )
   "
 
-  require_ns_call <- "expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'requireNamespace']]"
-  pkg_ver_call <- "expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'packageVersion']]"
-  pkg_ver_lt_xpath <- glue("
+  rn_call <- "expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'requireNamespace']]"
+  pv_call <- "expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'packageVersion']]"
+  pv_lt <- glue("count(expr[{pv_call}]) = 1 and ((LT and expr[1][{pv_call}]) or (GT and expr[2][{pv_call}]))")
+  pv_ge <- glue("count(expr[{pv_call}]) = 1 and ((GE and expr[1][{pv_call}]) or (LE and expr[2][{pv_call}]))")
+
+  pkg_skip_true_xpath <- glue("
     boolean(
-      count(expr[{pkg_ver_call}]) = 1
-      and ((LT and expr[1][{pkg_ver_call}]) or (GT and expr[2][{pkg_ver_call}]))
+      (OP-EXCLAMATION and expr[1][{rn_call}])
+      or ({pv_lt})
+      or (OR2 and expr[OP-EXCLAMATION and expr[1][{rn_call}]] and expr[{pv_lt}])
     )
   ")
-  pkg_ver_ge_xpath <- glue("
+  pkg_skip_false_xpath <- glue("
     boolean(
-      count(expr[{pkg_ver_call}]) = 1
-      and ((GE and expr[1][{pkg_ver_call}]) or (LE and expr[2][{pkg_ver_call}]))
+      ({rn_call})
+      or ({pv_ge})
+      or (AND2 and expr[{rn_call}] and expr[{pv_ge}])
     )
   ")
 
-  is_min_pkg_version_check <- function(nodes, skips_when_true) {
-    ifelse(
-      skips_when_true,
-      xml_find_lgl_(nodes, pkg_ver_lt_xpath),
-      xml_find_lgl_(nodes, pkg_ver_ge_xpath)
-    )
-  }
-
-  is_compound_pkg_check <- function(nodes, skips_when_true) {
-    has_op <- ifelse(
-      skips_when_true,
-      xml_find_lgl_(nodes, "boolean(OR2)"),
-      xml_find_lgl_(nodes, "boolean(AND2)")
-    )
-    out <- logical(length(nodes))
-    if (!any(has_op)) {
-      return(out)
+  skip_cond_message <- function(cond_nodes, skips_when_true, default_msg) {
+    if (length(cond_nodes) == 0L) {
+      return(character())
     }
-
-    idx <- which(has_op)
-    cand <- nodes[idx]
-    cand_skips <- skips_when_true[idx]
-
-    lhs <- unwrap_negation_and_parens(xml_find_first_(cand, "expr[1]"), cand_skips)
-    rhs <- unwrap_negation_and_parens(xml_find_first_(cand, "expr[2]"), cand_skips)
-
-    lhs_rn <- !lhs$skips_when_true & xml_find_lgl_(lhs$nodes, glue("boolean({require_ns_call})"))
-    rhs_rn <- !rhs$skips_when_true & xml_find_lgl_(rhs$nodes, glue("boolean({require_ns_call})"))
-    lhs_pv <- is_min_pkg_version_check(lhs$nodes, lhs$skips_when_true)
-    rhs_pv <- is_min_pkg_version_check(rhs$nodes, rhs$skips_when_true)
-
-    order_rn_pv <- lhs_rn & rhs_pv
-    order_pv_rn <- lhs_pv & rhs_rn
-    matched <- which(order_rn_pv | order_pv_rn)
-    for (ii in matched) {
-      if (order_rn_pv[ii]) {
-        rn_node <- lhs$nodes[[ii]]
-        pv_node <- rhs$nodes[[ii]]
-      } else {
-        rn_node <- rhs$nodes[[ii]]
-        pv_node <- lhs$nodes[[ii]]
-      }
-      pv_call <- xml_find_first_(pv_node, glue("expr[{pkg_ver_call}]"))
-      rn_arg <- extract_arg_expr(rn_node, "package")
-      pv_arg <- extract_arg_expr(pv_call, "pkg")
-      rn_kind <- xml_find_chr_(rn_arg, "name(*[1])")
-      pv_kind <- xml_find_chr_(pv_arg, "name(*[1])")
-      rn_pkg <- get_r_string(rn_arg, "STR_CONST | SYMBOL")
-      pv_pkg <- get_r_string(pv_arg, "STR_CONST | SYMBOL")
-      out[idx[ii]] <- !is.na(rn_pkg) && !is.na(pv_pkg) && rn_kind == pv_kind && rn_pkg == pv_pkg
-    }
-    out
-  }
-
-  classify_conditions <- function(cond_nodes, caller_label, skips_when_true, is_if_skip = FALSE) {
-    unwrapped <- unwrap_negation_and_parens(cond_nodes, skips_when_true)
-    inner_nodes <- unwrapped$nodes
-    inner_skips <- unwrapped$skips_when_true
-    is_outer_negated <- xml_find_lgl_(cond_nodes, is_single_outer_neg_xpath)
-
-    msg <- rep(NA_character_, length(cond_nodes))
-
-    if (is_if_skip) {
-      msg <- ifelse(
-        is_outer_negated,
-        "Use skip_if_not() instead of if (!...) skip().",
-        "Use skip_if() instead of if (...) skip()."
-      )
-    } else {
-      msg[is_outer_negated] <- ifelse(
-        caller_label[is_outer_negated] == "skip_if()",
-        "Use skip_if_not(x) instead of skip_if(!x).",
-        "Use skip_if(x) instead of skip_if_not(!x)."
-      )
-    }
-
-    is_r_ver <- xml_find_lgl_(inner_nodes, r_version_xpath)
-    msg[is_r_ver] <- sprintf(
-      "Use skip_unless_r() instead of comparing getRversion() in %s.",
-      caller_label[is_r_ver]
-    )
-
-    is_req_ns <- (!inner_skips & xml_find_lgl_(inner_nodes, glue("boolean({require_ns_call})"))) |
-      is_compound_pkg_check(inner_nodes, inner_skips)
-    msg[is_req_ns] <- sprintf(
-      "Use skip_if_not_installed() instead of checking requireNamespace() in %s.",
-      caller_label[is_req_ns]
-    )
-
-    is_pkg_ver <- !is_req_ns & is_min_pkg_version_check(inner_nodes, inner_skips)
-    msg[is_pkg_ver] <- sprintf(
-      "Use skip_if_not_installed() instead of checking packageVersion() in %s.",
-      caller_label[is_pkg_ver]
-    )
-
+    msg <- default_msg
+    msg[xml_find_lgl_(cond_nodes, r_version_xpath)] <-
+      "Use skip_unless_r() instead of comparing getRversion()."
+    is_pkg <- (skips_when_true & xml_find_lgl_(cond_nodes, pkg_skip_true_xpath)) |
+      (!skips_when_true & xml_find_lgl_(cond_nodes, pkg_skip_false_xpath))
+    msg[is_pkg] <-
+      "Use skip_if_not_installed() instead of checking package availability or version."
     msg
   }
 
@@ -327,40 +215,37 @@ testthat_skip_linter <- function() {
     }
 
     if_skip_expr <- xml_find_all_(skip_calls, if_skip_xpath)
-    if_skip_lints <- list()
-    if (length(if_skip_expr) > 0L) {
-      if_skip_lints <- xml_nodes_to_lints(
-        if_skip_expr,
-        source_expression,
-        lint_message = classify_conditions(
-          xml_find_first_(if_skip_expr, "expr[1]"),
-          rep("if (...) skip()", length(if_skip_expr)),
-          skips_when_true = rep(TRUE, length(if_skip_expr)),
-          is_if_skip = TRUE
-        ),
-        type = "warning"
-      )
-    }
+    if_skip_cond <- xml_find_first_(if_skip_expr, "expr[1]")
+    if_skip_default <- ifelse(
+      xml_find_lgl_(if_skip_cond, single_outer_neg_xpath),
+      "Use skip_if_not() instead of if (!...) skip().",
+      "Use skip_if() instead of if (...) skip()."
+    )
+    if_skip_lints <- xml_nodes_to_lints(
+      if_skip_expr,
+      source_expression,
+      lint_message = skip_cond_message(if_skip_cond, skips_when_true = TRUE, if_skip_default),
+      type = "warning"
+    )
 
-    cond_nodes <- xml_find_all_(skip_if_calls, skip_if_cond_xpath)
-    skip_if_lints <- list()
-    if (length(cond_nodes) > 0L) {
-      call_nodes <- xml_find_first_(cond_nodes, "parent::expr")
-      caller_name <- xp_call_name(call_nodes)
-      cond_msg <- classify_conditions(
-        cond_nodes,
-        paste0(caller_name, "()"),
-        skips_when_true = caller_name == "skip_if",
-        is_if_skip = FALSE
-      )
-      keep <- !is.na(cond_msg)
-      skip_if_lints <- xml_nodes_to_lints(
-        call_nodes[keep],
-        source_expression,
-        lint_message = cond_msg[keep],
-        type = "warning"
-      )
-    }
+    skip_if_cond <- xml_find_all_(skip_if_calls, skip_if_cond_xpath)
+    skip_if_expr <- xml_find_first_(skip_if_cond, "parent::expr")
+    is_skip_if <- xp_call_name(skip_if_expr) == "skip_if"
+    skip_if_default <- rep(NA_character_, length(skip_if_cond))
+    is_neg <- xml_find_lgl_(skip_if_cond, single_outer_neg_xpath)
+    skip_if_default[is_neg] <- ifelse(
+      is_skip_if[is_neg],
+      "Use skip_if_not(x) instead of skip_if(!x).",
+      "Use skip_if(x) instead of skip_if_not(!x)."
+    )
+    skip_if_msg <- skip_cond_message(skip_if_cond, is_skip_if, skip_if_default)
+    keep <- !is.na(skip_if_msg)
+    skip_if_lints <- xml_nodes_to_lints(
+      skip_if_expr[keep],
+      source_expression,
+      lint_message = skip_if_msg[keep],
+      type = "warning"
+    )
 
     c(if_test_that_lints, if_return_lints, if_skip_lints, skip_if_lints)
   })
