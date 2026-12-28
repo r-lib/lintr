@@ -2,20 +2,15 @@
 #'
 #' [methods::canCoerce()] returns `TRUE` or `FALSE` indicating whether a
 #'   coercion method exists to convert an object to a given S4 class. Wrapping
-#'   [methods::as()] in [base::try()] or [base::tryCatch()] to test whether an
-#'   object can be coerced is slower and less expressive. Note that
-#'   `canCoerce()` checks whether a coercion method is defined, not whether the
-#'   coercion will succeed at runtime for a particular value.
+#'   [methods::as()] in [base::try()] to test whether an object can be coerced
+#'   is slower and less expressive. Note that `canCoerce()` checks whether a
+#'   coercion method is defined, not whether the coercion will succeed at
+#'   runtime for a particular value.
 #'
 #' @examples
 #' # will produce lints
 #' lint(
 #'   text = 'try(as(x, "MyClass"))',
-#'   linters = can_coerce_linter()
-#' )
-#'
-#' lint(
-#'   text = 'tryCatch(as(x, "MyClass"), error = function(e) NULL)',
 #'   linters = can_coerce_linter()
 #' )
 #'
@@ -25,24 +20,18 @@
 #'   linters = can_coerce_linter()
 #' )
 #'
-#' lint(
-#'   text = 'if (canCoerce(x, "MyClass")) as(x, "MyClass")',
-#'   linters = can_coerce_linter()
-#' )
-#'
 #' @evalRd rd_tags("can_coerce_linter")
 #' @seealso [linters] for a complete list of linters available in lintr.
 #' @export
 can_coerce_linter <- function() {
   not_kwarg_cond <- "not(preceding-sibling::*[not(self::COMMENT)][1][self::EQ_SUB])"
-  error_handlers <- xp_text_in_table(c("error", "simpleError", "condition"))
   forward_pipes <- xp_text_in_table(setdiff(magrittr_pipes, "%$%"))
 
   as_call_head <- "
     expr[1][
       not(OP-DOLLAR or OP-AT)
       and not(SYMBOL_PACKAGE[text() != 'methods'])
-      and SYMBOL_FUNCTION_CALL[text() = 'as' or text() = '`as`']
+      and SYMBOL_FUNCTION_CALL[text() = 'as']
     ]
   "
   no_strict_or_ext <- "not(SYMBOL_SUB[text() = 'strict' or text() = 'ext'])"
@@ -79,7 +68,7 @@ can_coerce_linter <- function() {
     )
   ")
 
-  # Only |> and %>% evaluate LHS lazily inside try() / tryCatch()
+  # Only |> and %>% evaluate LHS lazily inside try()
   is_as_arg <- glue("
     ({is_as_expr})
     or (
@@ -99,10 +88,6 @@ can_coerce_linter <- function() {
   xpath <- glue("
   parent::expr[
     expr[1][not(OP-DOLLAR or OP-AT) and not(SYMBOL_PACKAGE[text() != 'base'])]
-    and (
-      not(expr[1]/SYMBOL_FUNCTION_CALL[contains(text(), 'tryCatch')])
-      or SYMBOL_SUB[{error_handlers}]
-    )
     and (
       expr[
         preceding-sibling::*[not(self::COMMENT)][1][self::EQ_SUB]
@@ -127,19 +112,17 @@ can_coerce_linter <- function() {
   ")
 
   Linter(linter_level = "expression", function(source_expression) {
-    xml_calls <- source_expression$xml_find_function_calls(c("try", "tryCatch"))
+    xml_calls <- source_expression$xml_find_function_calls("try")
     if (length(xml_calls) == 0L) {
       return(list())
     }
     bad_expr <- xml_find_all_(xml_calls, xpath)
-    if (length(bad_expr) == 0L) {
-      return(list())
-    }
 
-    matched_function <- get_r_string(bad_expr, "expr[1]/SYMBOL_FUNCTION_CALL")
-    observed <- ifelse(matched_function == "try", "try(as(x, cl))", "tryCatch(as(x, cl), ...)")
-    lint_message <- sprintf("Use methods::canCoerce(x, cl) instead of %s.", observed)
-
-    xml_nodes_to_lints(bad_expr, source_expression, lint_message = lint_message, type = "warning")
+    xml_nodes_to_lints(
+      bad_expr,
+      source_expression,
+      lint_message = "Use methods::canCoerce(x, cl) instead of try(as(x, cl)).",
+      type = "warning"
+    )
   })
 }
