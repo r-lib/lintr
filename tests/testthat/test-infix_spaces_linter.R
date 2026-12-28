@@ -105,6 +105,20 @@ test_that("exclude_operators works", {
   expect_no_lint("foo(a=1)", linter_excluding("="))
 })
 
+test_that("exclude_operators ignores unknown and repeated operators", { # nofuzz: assignment
+  expect_lint("a+b", one_or_more_msg("+"), linter_excluding("^"))
+  expect_no_lint("a+b", linter_excluding(c("+", "+")))
+  expect_no_lint("foo(a=1)", linter_excluding(c("=", "EQ_SUB")))
+
+  expect_warning(
+    {
+      linter <- infix_spaces_linter(overrides = list(any = "+"), exclude_operators = c("+", "-"))
+    },
+    "exclude_operators.*deprecated"
+  )
+  expect_no_lint("a+b-c", linter)
+})
+
 test_that("overrides = list(any = ...) works", {
   expect_no_lint("a+b", infix_spaces_linter(overrides = list(any = "+")))
   expect_no_lint(
@@ -176,11 +190,80 @@ test_that("overrides = list(one = ...) and list(one_or_more = ...) work", { # no
   expect_lint("x<-1", one_or_more_msg("<-"), linter)
 })
 
+test_that("spaces before a trailing comment are ignored", { # nofuzz: assignment
+  none_linter <- infix_spaces_linter(overrides = list(none = "="))
+  one_linter <- infix_spaces_linter(default_style = "one")
+
+  call_lines <- trim_some("
+    foo(a= # comment
+      1)
+  ")
+  expect_no_lint(call_lines, none_linter)
+  expect_no_lint(
+    trim_some("
+      function(a=  # comment
+        1) {}
+    "),
+    none_linter
+  )
+  expect_no_lint(
+    trim_some("
+      a +   # comment
+        b
+    "),
+    one_linter
+  )
+
+  # the space before the operator is still checked
+  expect_lint(
+    trim_some("
+      foo(a = # comment
+        1)
+    "),
+    none_msg("="),
+    none_linter
+  )
+
+  no_space_lines <- trim_some("
+    a +# comment
+      b
+  ")
+  expect_lint(no_space_lines, one_or_more_msg("+"), infix_spaces_linter())
+  expect_lint(no_space_lines, one_msg("+"), one_linter)
+})
+
+test_that("the space in a< -1 is allowed when `<` takes no spaces", { # nofuzz: assignment
+  linter <- infix_spaces_linter(overrides = list(none = c("<", ">")))
+  lt_msg <- none_msg("<")
+
+  expect_no_lint("a<1", linter)
+  expect_no_lint("a< -1", linter)
+  expect_no_lint("a< -1 + 2", linter)
+  expect_lint("a < -1", lt_msg, linter)
+  expect_lint("a<  -1", lt_msg, linter)
+  expect_lint("a< 1", lt_msg, linter)
+  expect_lint("a> -1", none_msg(">"), linter)
+})
+
+test_that("nothing is linted when every operator takes any spacing", { # nofuzz: assignment
+  all_operators <- unique(infix_metadata$string_value[infix_metadata$low_precedence])
+  expect_no_lint("a<-b+c", infix_spaces_linter(overrides = list(any = all_operators)))
+})
+
 test_that("overrides is validated", {
-  expect_error(infix_spaces_linter(overrides = c(none = "+")), "must be a named list")
-  expect_error(infix_spaces_linter(overrides = list("+")), "must be a named list")
-  expect_error(infix_spaces_linter(overrides = list(foo = "+")), 'must be "one_or_more", "one", "none" or "any"')
-  expect_error(infix_spaces_linter(overrides = list(none = 1L)), "Unknown operator 1")
+  schema_msg <- "must be a list of character vectors, with unique names from"
+  expect_error(infix_spaces_linter(overrides = c(none = "+")), schema_msg)
+  expect_error(infix_spaces_linter(overrides = list("+")), schema_msg)
+  expect_error(infix_spaces_linter(overrides = list(foo = "+")), schema_msg)
+  expect_error(infix_spaces_linter(overrides = setNames(list("+", "-"), c("none", "none"))), schema_msg)
+  expect_error(infix_spaces_linter(overrides = setNames(list("+"), NA)), schema_msg)
+  expect_error(infix_spaces_linter(overrides = list(none = 1L)), schema_msg)
+  expect_error(infix_spaces_linter(overrides = list(none = list(c("+", "-")))), schema_msg)
+  # an empty list, or an empty element, is no overrides
+  expect_lint("a+b", one_or_more_msg("+"), infix_spaces_linter(overrides = list()))
+  expect_lint("a+b", one_or_more_msg("+"), infix_spaces_linter(overrides = list(none = NULL)))
+
+  expect_error(infix_spaces_linter(overrides = list(none = NA_character_)), "Unknown operator NA")
   expect_error(infix_spaces_linter(overrides = list(none = "^")), 'Unknown operator "\\^"')
   expect_error(infix_spaces_linter(overrides = list(none = "+", any = "+")), "given more than once")
   # "=" covers all three parse tags
@@ -233,6 +316,11 @@ test_that("infix_spaces_linter can allow >1 spaces optionally", {
     "allow_multiple_spaces.*deprecated"
   )
   expect_no_lint("x  ~  1", linter)
+
+  expect_error(
+    infix_spaces_linter(default_style = "one", allow_multiple_spaces = TRUE),
+    "only one of `default_style` and `allow_multiple_spaces`"
+  )
 })
 
 test_that("infix_spaces_linter can require exactly one space", {

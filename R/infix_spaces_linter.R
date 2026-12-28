@@ -88,10 +88,10 @@ infix_spaces_linter <- function(default_style = c("one_or_more", "one"),
                                 overrides = NULL,
                                 exclude_operators = NULL,
                                 allow_multiple_spaces = NULL) {
-  default_style <- match.arg(default_style)
-  validate_infix_overrides(overrides)
-
   if (!is.null(allow_multiple_spaces)) {
+    if (!missing(default_style)) {
+      cli_abort("Supply only one of {.arg default_style} and {.arg allow_multiple_spaces}, which is deprecated.")
+    }
     lintr_deprecated(
       "allow_multiple_spaces",
       "default_style",
@@ -100,6 +100,8 @@ infix_spaces_linter <- function(default_style = c("one_or_more", "one"),
     )
     default_style <- if (allow_multiple_spaces) "one_or_more" else "one"
   }
+  default_style <- match.arg(default_style)
+  validate_infix_overrides(overrides)
   if (!is.null(exclude_operators)) {
     lintr_deprecated(
       "exclude_operators",
@@ -107,15 +109,16 @@ infix_spaces_linter <- function(default_style = c("one_or_more", "one"),
       version = "3.5.0",
       type = "Argument"
     )
-    overrides[["any"]] <- c(overrides[["any"]], exclude_operators)
   }
 
-  operator_styles <- resolve_infix_styles(default_style, overrides)
+  operator_styles <- resolve_infix_styles(default_style, overrides, exclude_operators)
 
   # NB: preceding-sibling::* and not preceding-sibling::expr because
   #   of the foo(a=1) case, where the tree is <SYMBOL_SUB><EQ_SUB><expr>
   # NB: parent::*[count(expr | SYMBOL_SUB)) > 1] for the unary case, e.g. x[-1]
   #  SYMBOL_SUB for case with missing argument like alist(a =)
+  # NB: any number of spaces can separate an operator from a trailing comment
+  # NB: a< -1 needs its space, since a<-1 is an assignment
   # NB: the last not() disables lints inside box::use() declarations
   xpath_template <- "({global_xpath})[
     parent::*[count(expr | SYMBOL_SUB) > 1]
@@ -126,6 +129,8 @@ infix_spaces_linter <- function(default_style = c("one_or_more", "one"),
       ) or (
         @line1 = following-sibling::*[1]/@line1
         and following-sibling::*[1]/@start {op} @end + 2
+        and not(following-sibling::*[1][self::COMMENT]/@start > @end + 1)
+        and not(self::LT and following-sibling::*[1][starts-with(., '-')]/@start = @end + 2)
       )
     )
     and not(
@@ -158,9 +163,15 @@ infix_spaces_linter <- function(default_style = c("one_or_more", "one"),
   })
   names(xpaths) <- names(style_metadata)
   xpaths <- xpaths[lengths(xpaths) > 0L]
+  any_style_xpath <- paste(xpaths, collapse = " | ")
 
   Linter(linter_level = "expression", function(source_expression) {
     xml <- source_expression$xml_parsed_content
+
+    # most expressions have no lints, so check all styles at once before finding which one applies
+    if (length(xpaths) == 0L || length(xml_find_all_(xml, any_style_xpath)) == 0L) {
+      return(list())
+    }
 
     lints <- lapply(names(xpaths), function(style) {
       bad_expr <- xml_find_all_(xml, xpaths[[style]])
@@ -177,7 +188,7 @@ infix_spaces_linter <- function(default_style = c("one_or_more", "one"),
 }
 
 # style for each low-precedence operator, named by xml_tag_exact
-resolve_infix_styles <- function(default_style, overrides) {
+resolve_infix_styles <- function(default_style, overrides, exclude_operators) {
   low_precedence <- infix_metadata[infix_metadata$low_precedence, ]
   styles <- rep(default_style, nrow(low_precedence))
   names(styles) <- low_precedence$xml_tag_exact
@@ -185,7 +196,7 @@ resolve_infix_styles <- function(default_style, overrides) {
   for (style in names(overrides)) {
     for (operator in overrides[[style]]) {
       # parse_tag, not xml_tag, since the former is easier for the user to discover with getParseData()
-      is_operator <- low_precedence$string_value == operator | low_precedence$parse_tag == operator
+      is_operator <- low_precedence$string_value %in% operator | low_precedence$parse_tag %in% operator
       if (!any(is_operator)) {
         cli_abort("Unknown operator {.val {operator}} in {.arg overrides}.")
       }
@@ -196,18 +207,21 @@ resolve_infix_styles <- function(default_style, overrides) {
       styles[is_operator] <- style
     }
   }
+  # deprecated, so unknown and repeated operators are still accepted
+  is_excluded <- low_precedence$string_value %in% exclude_operators | low_precedence$parse_tag %in% exclude_operators
+  styles[is_excluded] <- "any"
   styles
 }
 
 validate_infix_overrides <- function(overrides) {
-  if (is.null(overrides)) {
-    return(invisible())
-  }
-  if (!is.list(overrides) || !all(nzchar(names2(overrides)))) {
-    cli_abort("{.arg overrides} must be a named list.")
-  }
-  invalid_styles <- setdiff(names(overrides), c("one_or_more", "one", "none", "any"))
-  if (length(invalid_styles) > 0L) {
-    cli_abort('Names of {.arg overrides} must be "one_or_more", "one", "none" or "any", not {.val {invalid_styles}}.')
+  styles <- c("one_or_more", "one", "none", "any")
+  is_valid <- is.null(overrides) || (
+    is.list(overrides) &&
+      all(names2(overrides) %in% styles) &&
+      anyDuplicated(names(overrides)) == 0L &&
+      all(vapply(overrides, function(ops) is.null(ops) || is.character(ops), logical(1L)))
+  )
+  if (!is_valid) {
+    cli_abort("{.arg overrides} must be a list of character vectors, with unique names from {.val {styles}}.")
   }
 }
