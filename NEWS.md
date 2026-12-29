@@ -77,6 +77,8 @@
 
 ### Lint accuracy fixes: removing false negatives
 
+* `infix_spaces_linter()` checks spacing in chained equals assignments, function defaults before unbraced assignments, and missing arguments named with a string or `NULL` (#3243, @RealBhupesh).
+
 * `vector_logic_linter()` again finds `&&`/`||` usage in filtering expressions in function bodies like `\() filter(x, A && B)` (#3082, @MichaelChirico).
 * `seq_linter()` now flags the following to be replaced with `seq_len()` or `seq_along()`:
    + `seq(1, n)` and `seq(from = 1, to = n)` (#2661, @MichaelChirico).
