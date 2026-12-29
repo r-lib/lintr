@@ -91,6 +91,7 @@ unnecessary_concatenation_linter <- function(allow_single_expression = TRUE) { #
     and ( {xp_or(zero_arg_cond, one_arg_cond)} )
   ]")
   num_args_xpath <- "count(./expr) - 1"
+  is_piped_xpath <- glue("boolean({to_pipe_xpath})")
 
   Linter(linter_level = "expression", function(source_expression) {
     xml_calls <- source_expression$xml_find_function_calls("c")
@@ -98,7 +99,7 @@ unnecessary_concatenation_linter <- function(allow_single_expression = TRUE) { #
 
     # bump count(args) by 1 if inside a pipeline
     num_args <- as.integer(xml_find_num_(c_calls, num_args_xpath)) +
-      as.integer(xml_find_lgl_(c_calls, glue("boolean({to_pipe_xpath})")))
+      as.integer(xml_find_lgl_(c_calls, is_piped_xpath))
     # NB: the xpath guarantees num_args is 0, 1, or 2. 2 comes
     #   in "a" %>% c("b").
     # TODO(#2476): Push this logic back into the XPath.

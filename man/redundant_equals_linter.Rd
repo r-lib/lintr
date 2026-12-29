@@ -53,6 +53,7 @@ lint(
 \itemize{
 \item \link{linters} for a complete list of linters available in lintr.
 \item \code{\link[=outer_negation_linter]{outer_negation_linter()}}
+\item \code{\link[=implicit_coercion_linter]{implicit_coercion_linter()}}
 }
 }
 \section{Tags}{

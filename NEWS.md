@@ -16,6 +16,7 @@
    + reports the correct location for replacement function calls and backticked `` `foo<-` `` symbols rather than matching a getter or falling back to the outer expression (#2451, @MichaelChirico).
 * `object_name_linter()`, `object_length_linter()`, and `namespace_linter()` no longer fail when `lint("", text = ...)` is called with an empty `filename` (#3032, @MichaelChirico).
 * `absolute_path_linter()` and `nonportable_path_linter()` no longer emit `regexpr()` warnings when encountering string literals with non-UTF-8 byte escapes such as `'M\xfcller'` (#2836, @MichaelChirico).
+* `sprintf_linter()` no longer errors when arguments contain multi-line `{ ... }` blocks, inline `=` assignments, or `for` loops (#3257, @MichaelChirico).
 
 ## New and improved features
 
@@ -29,7 +30,10 @@
 
 ### New linters
 
+* `can_coerce_linter()` recommends usage of `methods::canCoerce(x, cl)` over `try(as(x, cl))` (#3036, #3037, @MichaelChirico).
+* `expect_no_condition_linter()` recommends usage of `testthat::expect_no_error()`, `testthat::expect_no_warning()`, `testthat::expect_no_message()`, and `testthat::expect_no_condition()` over `expect_error(..., NA)` and similar (#1874, @MichaelChirico).
 * `expect_shape_linter()` recommends usage of `testthat::expect_shape(x, ...)` over `expect_equal(nrow(x), n)`, `expect_equal(ncol(x), n)`, and `expect_equal(dim(x), d)` (#2893, @MichaelChirico).
+* `implicit_coercion_linter()` (enabled by default in `default_linters`) blocks implicit coercion to logical in `if ()` and `while ()` conditions, such as `if (length(x))`, `if (!nchar(s))`, `if (1L)`, or `if (x %% 2)` (#1760, #3058, @MichaelChirico).
 
 ### Linter improvements
 
