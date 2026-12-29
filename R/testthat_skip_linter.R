@@ -119,8 +119,7 @@ testthat_skip_linter <- function() {
     not(expr[1]/OP-DOLLAR)
     and expr[
       (
-        preceding-sibling::*[not(self::COMMENT)][1][self::EQ_SUB]
-          /preceding-sibling::*[not(self::COMMENT)][1][self::SYMBOL_SUB[text() = 'condition']]
+        preceding-sibling::*[not(self::COMMENT)][2][self::SYMBOL_SUB[text() = 'condition']]
         or (
           not(parent::expr/SYMBOL_SUB[text() = 'condition'])
           and {not_kwarg_cond}
