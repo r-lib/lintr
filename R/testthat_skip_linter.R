@@ -137,8 +137,7 @@ testthat_skip_linter <- function() {
 
   skip_if_cond_xpath <- glue("
   parent::expr[not(expr[1]/OP-DOLLAR)]/expr[
-    preceding-sibling::*[not(self::COMMENT)][1][self::EQ_SUB]
-      /preceding-sibling::*[not(self::COMMENT)][1][self::SYMBOL_SUB[text() = 'condition']]
+    preceding-sibling::*[not(self::COMMENT)][2][self::SYMBOL_SUB[text() = 'condition']]
   ]
   | parent::expr[not(expr[1]/OP-DOLLAR) and not(SYMBOL_SUB[text() = 'condition'])]/expr[{not_kwarg_cond}][2]
   ")
@@ -171,10 +170,7 @@ testthat_skip_linter <- function() {
   # Base R packages track R's version; omit "tcltk" since it can be absent on headless builds
   base_r_pkgs <- setdiff(standard_package_names()$base, "tcltk")
   skip_installed_pkg_xpath <- glue("
-    expr[
-      preceding-sibling::*[not(self::COMMENT)][1][self::EQ_SUB]
-        /preceding-sibling::*[not(self::COMMENT)][1][self::SYMBOL_SUB[text() = 'pkg']]
-    ]/STR_CONST
+    expr[preceding-sibling::*[not(self::COMMENT)][2][self::SYMBOL_SUB[text() = 'pkg']]]/STR_CONST
     | self::expr[not(SYMBOL_SUB[text() = 'pkg'])]/expr[{not_kwarg_cond}][2]/STR_CONST
   ")
 
@@ -189,8 +185,7 @@ testthat_skip_linter <- function() {
 
   pkg_skip_true_xpath <- glue("
     boolean(
-      (OP-EXCLAMATION and expr[1][{req_ns_call}])
-      or ({pkg_ver_lt})
+      ({pkg_ver_lt})
       or (OR2 and expr[OP-EXCLAMATION and expr[1][{req_ns_call}]] and expr[{pkg_ver_lt}])
     )
   ")
@@ -207,6 +202,11 @@ testthat_skip_linter <- function() {
       return(character())
     }
     msg <- default_msg
+    skips_when_true <- rep_len(skips_when_true, length(cond_nodes))
+    is_neg <- xml_find_lgl_(cond_nodes, single_outer_neg_xpath)
+    cond_nodes[is_neg] <- xml_find_first_(cond_nodes[is_neg], "expr")
+    skips_when_true[is_neg] <- !skips_when_true[is_neg]
+
     is_r_ver <- xml_find_lgl_(cond_nodes, r_version_xpath) |
       get_r_string(cond_nodes, r_version_key_xpath) %in% c("major", "minor")
     msg[is_r_ver] <- "Use skip_unless_r() instead of comparing the R version."
