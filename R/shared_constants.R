@@ -98,10 +98,11 @@ decode_escapes <- function(s) {
 #' @noRd
 is_not_regex <- function(str, allow_unescaped = FALSE) {
   # need to add single-line option to allow literal newlines
+  is_static <- grepl(rx_static_regex, str, perl = TRUE)
   if (allow_unescaped) {
-    !grepl(rx_unescaped_regex, str, perl = TRUE)
+    is_static & !grepl(rx_unescaped_regex, str, perl = TRUE)
   } else {
-    grepl(rx_static_regex, str, perl = TRUE)
+    is_static
   }
 }
 
