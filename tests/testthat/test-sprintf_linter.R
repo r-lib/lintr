@@ -131,6 +131,52 @@ test_that("edge cases are detected correctly", {
   expect_no_lint("sprintf('100%%%s', x)", linter)
 })
 
+test_that("sprintf_linter handles multi-line blocks, inline =, and for loops in arguments", {
+  linter <- sprintf_linter()
+
+  expect_no_lint(
+    trim_some("
+      sprintf('%s', {
+        a <- 1
+        a
+      })
+    "),
+    linter
+  )
+  expect_lint(
+    trim_some("
+      sprintf('%s%s', {
+        a <- 1
+        a
+      })
+    "),
+    "too few arguments",
+    linter
+  )
+  expect_no_lint("sprintf('%s', (a = 1))", linter)
+  expect_no_lint("sprintf('%s', { for (i in 1:2) x <- i; x })", linter)
+  expect_no_lint(
+    trim_some("
+      sprintf('%s', {
+        if (cond)
+          1
+        else
+          2
+      })
+    "),
+    linter
+  )
+  expect_no_lint(
+    trim_some(R"(
+      sprintf('%s', \(x) {
+        a <- x
+        a
+      })
+    )"),
+    linter
+  )
+})
+
 test_that("gettextf keyword arguments work correctly", {
   linter <- sprintf_linter()
 
