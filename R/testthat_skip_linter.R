@@ -11,7 +11,8 @@
 #' 4. Prefer `skip_if_not(x)` over `skip_if(!x)` and `skip_if(x)` over
 #'    `skip_if_not(!x)`.
 #' 5. Prefer dedicated `{testthat}` helpers over manual condition checks:
-#'    - [testthat::skip_unless_r()] instead of comparing [getRversion()]
+#'    - [testthat::skip_unless_r()] instead of comparing [getRversion()] /
+#'      [R.version] or calling `skip_if_not_installed()` on a base R package
 #'    - [testthat::skip_if_not_installed()] instead of checking
 #'      [requireNamespace()] or [utils::packageVersion()]
 #'
@@ -149,30 +150,57 @@ testthat_skip_linter <- function() {
     )
   "
 
-  r_version_xpath <- "
+  get_r_ver <- ".//SYMBOL_FUNCTION_CALL[text() = 'getRversion' and not(parent::expr/OP-DOLLAR)]"
+  r_version_obj <-
+    "SYMBOL[text() = 'R.version'] or expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'R.Version']]"
+  major_minor_str <- R"{
+    STR_CONST[text() = "'major'" or text() = '"major"' or text() = "'minor'" or text() = '"minor"']
+  }"
+  r_version_field <- glue("
+    (OP-DOLLAR and expr[1][{r_version_obj}] and SYMBOL[text() = 'major' or text() = 'minor'])
+    or ((LBB or OP-LEFT-BRACKET) and expr[1][{r_version_obj}] and expr[2][{major_minor_str}])
+  ")
+  r_version_xpath <- glue("
     boolean(
-      (LT or LE or GT or GE or EQ or NE)
-      and expr[expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'getRversion']]]
+      ((LT or LE or GT or GE or EQ or NE) and expr[{get_r_ver} or descendant-or-self::expr[{r_version_field}]])
+      or (expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'grepl']] and expr[{get_r_ver}])
     )
-  "
+  ")
 
-  rn_call <- "expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'requireNamespace']]"
-  pv_call <- "expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'packageVersion']]"
-  pv_lt <- glue("count(expr[{pv_call}]) = 1 and ((LT and expr[1][{pv_call}]) or (GT and expr[2][{pv_call}]))")
-  pv_ge <- glue("count(expr[{pv_call}]) = 1 and ((GE and expr[1][{pv_call}]) or (LE and expr[2][{pv_call}]))")
+  # Base R packages track R's version; omit "tcltk" since it can be absent on headless builds
+  base_r_pkgs <- c(
+    "base", "compiler", "datasets", "graphics", "grDevices", "grid",
+    "methods", "parallel", "splines", "stats", "stats4", "tools", "utils"
+  )
+  skip_installed_pkg_xpath <- glue("
+    expr[
+      preceding-sibling::*[not(self::COMMENT)][1][self::EQ_SUB]
+        /preceding-sibling::*[not(self::COMMENT)][1][self::SYMBOL_SUB[text() = 'pkg']]
+    ]/STR_CONST
+    | self::expr[not(SYMBOL_SUB[text() = 'pkg'])]/expr[{not_kwarg_cond}][2]/STR_CONST
+  ")
+
+  req_ns_call <- "expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'requireNamespace']]"
+  pkg_ver_call <- "expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'packageVersion']]"
+  pkg_ver_lt <- glue(
+    "count(expr[{pkg_ver_call}]) = 1 and ((LT and expr[1][{pkg_ver_call}]) or (GT and expr[2][{pkg_ver_call}]))"
+  )
+  pkg_ver_ge <- glue(
+    "count(expr[{pkg_ver_call}]) = 1 and ((GE and expr[1][{pkg_ver_call}]) or (LE and expr[2][{pkg_ver_call}]))"
+  )
 
   pkg_skip_true_xpath <- glue("
     boolean(
-      (OP-EXCLAMATION and expr[1][{rn_call}])
-      or ({pv_lt})
-      or (OR2 and expr[OP-EXCLAMATION and expr[1][{rn_call}]] and expr[{pv_lt}])
+      (OP-EXCLAMATION and expr[1][{req_ns_call}])
+      or ({pkg_ver_lt})
+      or (OR2 and expr[OP-EXCLAMATION and expr[1][{req_ns_call}]] and expr[{pkg_ver_lt}])
     )
   ")
   pkg_skip_false_xpath <- glue("
     boolean(
-      ({rn_call})
-      or ({pv_ge})
-      or (AND2 and expr[{rn_call}] and expr[{pv_ge}])
+      ({req_ns_call})
+      or ({pkg_ver_ge})
+      or (AND2 and expr[{req_ns_call}] and expr[{pkg_ver_ge}])
     )
   ")
 
@@ -182,7 +210,7 @@ testthat_skip_linter <- function() {
     }
     msg <- default_msg
     msg[xml_find_lgl_(cond_nodes, r_version_xpath)] <-
-      "Use skip_unless_r() instead of comparing getRversion()."
+      "Use skip_unless_r() instead of comparing the R version."
     is_pkg <- (skips_when_true & xml_find_lgl_(cond_nodes, pkg_skip_true_xpath)) |
       (!skips_when_true & xml_find_lgl_(cond_nodes, pkg_skip_false_xpath))
     msg[is_pkg] <-
@@ -195,6 +223,7 @@ testthat_skip_linter <- function() {
     test_that_calls <- source_expression$xml_find_function_calls("test_that")
     skip_calls <- source_expression$xml_find_function_calls("skip")
     skip_if_calls <- source_expression$xml_find_function_calls(c("skip_if", "skip_if_not"))
+    skip_installed_calls <- source_expression$xml_find_function_calls("skip_if_not_installed")
 
     if_test_that_lints <- list()
     if_return_lints <- list()
@@ -247,6 +276,18 @@ testthat_skip_linter <- function() {
       type = "warning"
     )
 
-    c(if_test_that_lints, if_return_lints, if_skip_lints, skip_if_lints)
+    skip_installed_expr <- xml_find_all_(
+      skip_installed_calls,
+      "parent::expr[not(expr[1]/OP-DOLLAR) and count(expr) >= 3 and not(expr[NULL_CONST])]"
+    )
+    skip_installed_pkg <- get_r_string(skip_installed_expr, skip_installed_pkg_xpath)
+    base_pkg_lints <- xml_nodes_to_lints(
+      skip_installed_expr[skip_installed_pkg %in% base_r_pkgs],
+      source_expression,
+      lint_message = "Use skip_unless_r() instead of skip_if_not_installed() on a base R package.",
+      type = "warning"
+    )
+
+    c(if_test_that_lints, if_return_lints, if_skip_lints, skip_if_lints, base_pkg_lints)
   })
 }

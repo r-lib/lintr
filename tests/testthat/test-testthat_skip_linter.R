@@ -92,6 +92,13 @@ test_that("testthat_skip_linter skips allowed usages", {
   expect_no_lint("skip_if(requireNamespace('pkg', quietly = TRUE) && packageVersion('pkg') < '2.0.0')", linter)
   expect_no_lint("skip_if_not(requireNamespace('pkg', quietly = TRUE) && packageVersion('pkg') < '2.0.0')", linter)
   expect_no_lint("skip_if(!requireNamespace('pkg', quietly = TRUE) || packageVersion('pkg') >= '2.0.0')", linter)
+
+  # Non-version R.version.string / tcltk / no-version skip_if_not_installed() checks
+  expect_no_lint("skip_if(grepl('Under development', R.version.string))", linter)
+  expect_no_lint("skip_if_not_installed('base')", linter)
+  expect_no_lint("skip_if_not_installed('base', NULL)", linter)
+  expect_no_lint("skip_if_not_installed('tcltk', '4.1.0')", linter)
+  expect_no_lint("obj$skip_if_not_installed('base', '4.0.0')", linter)
 })
 
 test_that("testthat_skip_linter blocks wrapping test_that() in if () and early return() in test_that()", {
@@ -208,13 +215,19 @@ test_that("testthat_skip_linter blocks if (...) skip(...) and negated skip_if(!x
 
 test_that("testthat_skip_linter recommends skip_unless_r() and skip_if_not_installed()", {
   linter <- testthat_skip_linter()
-  r_ver_msg <- rex::rex("Use skip_unless_r() instead of comparing getRversion().")
+  r_ver_msg <- rex::rex("Use skip_unless_r() instead of comparing the R version.")
+  base_pkg_msg <- rex::rex("Use skip_unless_r() instead of skip_if_not_installed() on a base R package.")
   pkg_msg <- rex::rex("Use skip_if_not_installed() instead of checking package availability or version.")
 
   # Dedicated skip_unless_r() helper
   expect_lint("skip_if(getRversion() < '4.1.0')", r_ver_msg, linter)
   expect_lint("skip_if_not(getRversion() >= '4.1.0')", r_ver_msg, linter)
   expect_lint("if (getRversion() < '4.1.0') skip('needs R 4.1')", r_ver_msg, linter)
+  expect_lint("skip_if(compareVersion(as.character(getRversion()), '4.1.0') < 0)", r_ver_msg, linter)
+  expect_lint(R"(skip_if(grepl('^3\\.', getRversion())))", r_ver_msg, linter)
+  expect_lint("skip_if(R.version[['major']] < '4')", r_ver_msg, linter)
+  expect_lint("skip_if_not_installed('base', '4.0.0')", base_pkg_msg, linter)
+  expect_lint("skip_if_not_installed(minimum_version = '4.1.0', pkg = 'stats')", base_pkg_msg, linter)
 
   # Dedicated skip_if_not_installed() helper
   expect_lint("skip_if(!requireNamespace('pkg', quietly = TRUE))", pkg_msg, linter)
@@ -231,6 +244,19 @@ test_that("testthat_skip_linter recommends skip_unless_r() and skip_if_not_insta
   )
   expect_lint("skip_if(!requireNamespace('pkg', quietly = TRUE) || packageVersion('pkg') < '1.2.0')", pkg_msg, linter)
   expect_lint("skip_if(packageVersion('pkg') < '1.2.0' || !requireNamespace('pkg', quietly = TRUE))", pkg_msg, linter)
+})
+
+test_that("testthat_skip_linter handles R.version$major and R.Version()$minor", { # nofuzz: dollar_at
+  linter <- testthat_skip_linter()
+  r_ver_msg <- rex::rex("Use skip_unless_r() instead of comparing the R version.")
+
+  expect_no_lint("skip_if(R.version$os == 'linux-gnu')", linter)
+  expect_no_lint("skip_if(R.version$status == 'Under development (unstable)')", linter)
+  expect_no_lint("skip_if(R.Version()$crt == 'ucrt')", linter)
+
+  expect_lint("skip_if(as.numeric(R.version$major) < 4)", r_ver_msg, linter)
+  expect_lint("skip_if_not(R.Version()$major >= '4')", r_ver_msg, linter)
+  expect_lint("skip_if(paste(R.version$major, R.version$minor, sep = '.') < '4.1')", r_ver_msg, linter)
 })
 
 test_that("lints vectorize", {
