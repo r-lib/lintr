@@ -119,7 +119,7 @@ get_source_expressions(tmp)
 #> $expressions
 #> $expressions[[1]]
 #> $expressions[[1]]$filename
-#> [1] "/tmp/RtmpQeowY2/file1b794e7d03fe"
+#> [1] "/tmp/RtmpEidPMr/file196575ae541b"
 #> 
 #> $expressions[[1]]$line
 #> [1] 1
@@ -171,8 +171,8 @@ get_source_expressions(tmp)
 #>         res
 #>     else unname(res)
 #> }
-#> <bytecode: 0x556afeca1480>
-#> <environment: 0x556b000744a8>
+#> <bytecode: 0x5603113edb08>
+#> <environment: 0x560310ba6948>
 #> 
 #> $expressions[[1]]$content
 #> [1] "x <- 1"
@@ -180,7 +180,7 @@ get_source_expressions(tmp)
 #> 
 #> $expressions[[2]]
 #> $expressions[[2]]$filename
-#> [1] "/tmp/RtmpQeowY2/file1b794e7d03fe"
+#> [1] "/tmp/RtmpEidPMr/file196575ae541b"
 #> 
 #> $expressions[[2]]$line
 #> [1] 2
@@ -236,8 +236,8 @@ get_source_expressions(tmp)
 #>         res
 #>     else unname(res)
 #> }
-#> <bytecode: 0x556afeca1480>
-#> <environment: 0x556b0010c3c8>
+#> <bytecode: 0x5603113edb08>
+#> <environment: 0x560310bfaa40>
 #> 
 #> $expressions[[2]]$content
 #> [1] "y <- x + 1"
@@ -245,7 +245,7 @@ get_source_expressions(tmp)
 #> 
 #> $expressions[[3]]
 #> $expressions[[3]]$filename
-#> [1] "/tmp/RtmpQeowY2/file1b794e7d03fe"
+#> [1] "/tmp/RtmpEidPMr/file196575ae541b"
 #> 
 #> $expressions[[3]]$file_lines
 #>            1            2 
@@ -310,8 +310,8 @@ get_source_expressions(tmp)
 #>         res
 #>     else unname(res)
 #> }
-#> <bytecode: 0x556afeca1480>
-#> <environment: 0x556afee426c8>
+#> <bytecode: 0x5603113edb08>
+#> <environment: 0x56030fccc630>
 #> 
 #> $expressions[[3]]$terminal_newline
 #> [1] TRUE
