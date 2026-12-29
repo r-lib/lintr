@@ -20,6 +20,13 @@ test_that("string_boundary_linter skips allowed grepl() usages", {
   # fixed --> no lint
   expect_no_lint("grepl('^abc', x, fixed = TRUE)", linter)
   expect_no_lint("grepl('^abc', x, fixed = fixed)", linter)
+
+  # \< and \> are word boundaries in the default (TRE) engine, not literal '<' and '>'
+  expect_no_lint(R"[grepl("^\\<abc", x)]", linter)
+  expect_no_lint(R"[grepl("abc\\>$", x)]", linter)
+  expect_no_lint(R"[grepl("^\\<abc", x, perl = FALSE)]", linter)
+  expect_no_lint(R"[grepl("^\\<abc", x, perl = use_perl)]", linter)
+  expect_no_lint(R"{grepl("^[\\<]", x)}", linter)
 })
 
 test_that("string_boundary_linter skips allowed str_detect() usages", {
@@ -78,6 +85,17 @@ test_that("string_boundary_linter blocks simple disallowed grepl() usages", {
   expect_lint("grepl('^a', x, fixed = F)", starts_message, linter)
   expect_lint("grepl('^a', x, ignore.case = FALSE)", starts_message, linter)
   expect_lint("grepl('^a', x, ignore.case = F)", starts_message, linter)
+})
+
+test_that("string_boundary_linter treats \\< and \\> as literals with perl = TRUE and in stringr", {
+  linter <- string_boundary_linter()
+
+  expect_lint(R"[grepl("^\\<abc", x, perl = TRUE)]", rex::rex('startsWith(x, "<abc")'), linter)
+  expect_lint(R"[grepl("abc\\>$", x, perl = T)]", rex::rex('endsWith(x, "abc>")'), linter)
+  expect_lint(R"[str_detect(x, "^\\<abc")]", rex::rex('startsWith(x, "<abc")'), linter)
+  expect_lint(R"[str_detect(x, "abc\\>$")]", rex::rex('endsWith(x, "abc>")'), linter)
+  # an escaped backslash followed by '<' is static in any engine
+  expect_lint(R"[grepl("^\\\\<abc", x)]", rex::rex(R"(startsWith(x, "\\<abc"))"), linter)
 })
 
 test_that("string_boundary_linter blocks simple disallowed str_detect() usages", {
@@ -273,6 +291,23 @@ test_that("vectorization + metadata work as intended", {
       list(rex::rex('str_starts(x, fixed("start_s"))'), line_number = 9L),
       list(rex::rex('str_ends(x, fixed("end_s"))'), line_number = 10L),
       list(rex::rex('x == "exact_s"'), line_number = 11L)
+    ),
+    linter
+  )
+
+  # word boundaries are only literals with perl = TRUE and in stringr
+  expect_lint(
+    trim_some(R"[{
+      grepl("^\\<a", x)
+      grepl("^\\<b", x, perl = FALSE)
+      grepl("^\\<c", x, perl = TRUE)
+      str_detect(x, "^\\<d")
+      grepl("^e", x)
+    }]"),
+    list(
+      list(rex::rex('startsWith(x, "<c")'), line_number = 4L),
+      list(rex::rex('startsWith(x, "<d")'), line_number = 5L),
+      list(rex::rex('startsWith(x, "e")'), line_number = 6L)
     ),
     linter
   )

@@ -105,6 +105,34 @@ is_not_regex <- function(str, allow_unescaped = FALSE) {
   }
 }
 
+# An unescaped \< or \> in a regex. These are word boundaries in TRE, the default regex engine, but
+#   literal '<' and '>' with perl = TRUE and in {stringr}.
+rx_word_boundary <- R"{(?<!\\)(?:\\\\)*\\[<>]}"
+
+#' Find the patterns in which `\\<` or `\\>` is a word boundary rather than a literal
+#'
+#' @param patterns XML nodes for each pattern string.
+#' @param pattern_strings The strings those nodes parse to.
+#' @param call_xpath XPath from a node in `patterns` to the call that it is an argument of.
+#' @return A logical vector, `TRUE` wherever the pattern has an unescaped `\\<` or `\\>` and the call does
+#'   not set `perl = TRUE`. {stringr} calls are not considered here: ICU treats those as literals.
+#' @noRd
+has_word_boundary <- function(patterns, pattern_strings, call_xpath = "parent::expr") {
+  if (length(pattern_strings) == 0L) {
+    return(logical())
+  }
+  has_boundary <- grepl(rx_word_boundary, pattern_strings, perl = TRUE)
+  if (!any(has_boundary)) {
+    return(has_boundary)
+  }
+  not_perl_xpath <- glue("
+  not({call_xpath}/SYMBOL_SUB[text() = 'perl']
+    /following-sibling::expr[1][NUM_CONST[text() = 'TRUE'] or SYMBOL[text() = 'T']])
+  ")
+  has_boundary[has_boundary] <- xml_find_lgl_(patterns[has_boundary], not_perl_xpath)
+  has_boundary
+}
+
 #' Compute a fixed string equivalent to a static regular expression
 #'
 #' @param static_regex A character vector of regex patterns for which `is_not_regex()` returns `TRUE`.

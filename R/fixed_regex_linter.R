@@ -168,10 +168,16 @@ fixed_regex_linter <- function(allow_unescaped = FALSE, check_file_listing = TRU
     patterns <- patterns[is_static]
     pattern_strings <- pattern_strings[is_static]
 
-    fixed_equivalent <- get_fixed_string(pattern_strings)
     call_name <- xml_find_chr_(patterns, "string(preceding-sibling::expr[last()]/SYMBOL_FUNCTION_CALL)")
-
     is_stringr <- startsWith(call_name, "str_")
+
+    # \< and \> are word boundaries in the default (TRE) engine, but literals with perl = TRUE and in {stringr}
+    is_word_boundary <- !is_stringr & has_word_boundary(patterns, pattern_strings)
+    patterns <- patterns[!is_word_boundary]
+    pattern_strings <- pattern_strings[!is_word_boundary]
+    is_stringr <- is_stringr[!is_word_boundary]
+
+    fixed_equivalent <- get_fixed_string(pattern_strings)
     replacement_suggestion <- ifelse(
       is_stringr,
       sprintf("stringr::fixed(%s) as the pattern", fixed_equivalent),
