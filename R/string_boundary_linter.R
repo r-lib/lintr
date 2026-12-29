@@ -78,7 +78,7 @@ string_boundary_linter <- function(allow_grepl = FALSE) {
     ")
   }
 
-  get_regex_lint_data <- function(xml, xpath) {
+  get_regex_lint_data <- function(xml, xpath, word_boundary_is_regex = FALSE) {
     expr <- xml_find_all_(xml, xpath)
     patterns <- get_r_string(expr)
     initial_anchor <- startsWith(patterns, "^")
@@ -89,6 +89,12 @@ string_boundary_linter <- function(allow_grepl = FALSE) {
     should_lint <- (initial_anchor | terminal_anchor) &
       nchar(patterns) > 1L &
       is_not_regex(sub_patterns)
+    if (word_boundary_is_regex) {
+      # \< and \> are word boundaries in the default (TRE) engine, so the pattern is not a fixed string
+      should_lint[should_lint] <- !has_word_boundary(
+        expr[should_lint], sub_patterns[should_lint], call_xpath = "parent::expr/parent::expr"
+      )
+    }
     initial_anchor <- initial_anchor[should_lint]
     terminal_anchor <- terminal_anchor[should_lint]
     sub_patterns <- sub_patterns[should_lint]
@@ -167,7 +173,11 @@ string_boundary_linter <- function(allow_grepl = FALSE) {
     ))
 
     if (!allow_grepl) {
-      grepl_lint_data <- get_regex_lint_data(source_expression$xml_find_function_calls("grepl"), grepl_xpath)
+      grepl_lint_data <- get_regex_lint_data(
+        source_expression$xml_find_function_calls("grepl"),
+        grepl_xpath,
+        word_boundary_is_regex = TRUE
+      )
       grepl_lint_message <- get_regex_lint_message(
         grepl_lint_data$lint_type,
         grepl_lint_data$fixed_strings,

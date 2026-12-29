@@ -35,6 +35,13 @@ list_comparison_linter <- function() {
     /parent::expr[{ xp_or(infix_metadata$xml_tag[infix_metadata$comparator]) }]
   ")
 
+  lint_message_fmt <- paste(
+    "The output of %s(), a list(), is being",
+    "coerced for comparison by `%s`.",
+    "Instead, use a mapper that generates a vector with the correct type",
+    "directly, for example %s if the output is a string."
+  )
+
   Linter(linter_level = "expression", function(source_expression) {
     xml_calls <- source_expression$xml_find_function_calls(names(list_mapper_alternatives))
     bad_expr <- xml_find_all_(xml_calls, xpath)
@@ -45,12 +52,7 @@ list_comparison_linter <- function() {
     # we are at `x ? y` in which the comparator ? comes 2nd
     comparator <- xml_find_chr_(bad_expr, "string(*[2])")
 
-    lint_message <- as.character(glue(
-      "The output of {list_mapper}(), a list(), is being ",
-      "coerced for comparison by `{comparator}`. ",
-      "Instead, use a mapper that generates a vector with the correct type ",
-      "directly, for example {vector_mapper} if the output is a string."
-    ))
+    lint_message <- sprintf(lint_message_fmt, list_mapper, comparator, vector_mapper)
     xml_nodes_to_lints(
       bad_expr,
       source_expression = source_expression,

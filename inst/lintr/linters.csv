@@ -7,6 +7,7 @@ assignment_linter,style consistency default configurable
 backport_linter,robustness configurable package_development portability
 boolean_arithmetic_linter,efficiency best_practices readability
 brace_linter,style readability default configurable
+can_coerce_linter,best_practices efficiency robustness
 class_equals_linter,best_practices robustness consistency
 coalesce_linter,readability consistency best_practices
 commas_linter,style readability default configurable
@@ -27,6 +28,7 @@ expect_comparison_linter,package_development best_practices pkg_testthat
 expect_identical_linter,package_development pkg_testthat
 expect_length_linter,package_development best_practices readability pkg_testthat
 expect_named_linter,package_development best_practices readability pkg_testthat
+expect_no_condition_linter,package_development best_practices readability pkg_testthat
 expect_not_linter,package_development best_practices readability pkg_testthat
 expect_null_linter,package_development best_practices pkg_testthat
 expect_s3_class_linter,package_development best_practices pkg_testthat
@@ -43,6 +45,7 @@ if_not_else_linter,readability consistency configurable
 if_switch_linter,best_practices readability consistency efficiency configurable
 ifelse_censor_linter,best_practices efficiency
 implicit_assignment_linter,style best_practices readability configurable
+implicit_coercion_linter,best_practices style readability robustness configurable default
 implicit_integer_linter,style consistency best_practices configurable
 indentation_linter,style readability default configurable
 infix_spaces_linter,style readability default configurable
