@@ -282,6 +282,7 @@ test_that("testthat_skip_linter recommends skip_unless_r() and skip_if_not_insta
   expect_lint("skip_if('Darwin' == Sys.info()[['sysname']])", os_msg, linter)
   expect_lint("skip_if_not(Sys.info()[['sysname']] != 'Linux')", os_msg, linter)
   expect_lint("skip_if(tolower(Sys.info()['sysname']) %in% c('windows', 'darwin'))", os_msg, linter)
+  expect_lint('skip_if(Sys.info()[[R"(sysname)"]] == R"(Darwin)")', os_msg, linter)
 })
 
 test_that("testthat_skip_linter handles .Platform$OS.type", { # nofuzz: dollar_at

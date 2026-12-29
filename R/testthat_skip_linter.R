@@ -237,26 +237,12 @@ testthat_skip_linter <- function() {
     )
   ")
 
-  lower_str <- R"{translate(text(), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ"', "abcdefghijklmnopqrstuvwxyz'")}"
-  lower_str_in <- function(vals) paste0(lower_str, ' = "\'', vals, '\'"', collapse = " or ")
-  str_or_c <- function(str_cond) {
-    glue("
-      STR_CONST[{str_cond}]
-      or (
-        expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'c']]
-        and count(expr) >= 2
-        and not(EQ_SUB)
-        and not(expr[position() > 1 and not(STR_CONST[{str_cond}])])
-      )
-    ")
-  }
-
   platform_os <- "OP-DOLLAR and expr[1][SYMBOL[text() = '.Platform']] and SYMBOL[text() = 'OS.type']"
-  sys_info_sub <- R"{
+  sys_info_sub <- "
     (LBB or OP-LEFT-BRACKET)
     and expr[1][expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'Sys.info']]]
-    and expr[2][STR_CONST[text() = "'sysname'" or text() = '"sysname"']]
-  }"
+    and expr[2][STR_CONST]
+  "
   sys_info <- glue("
     ({sys_info_sub})
     or (
@@ -265,14 +251,25 @@ testthat_skip_linter <- function() {
       and expr[2][{sys_info_sub}]
     )
   ")
-  win_val <- str_or_c(lower_str_in("windows"))
-  os_val <- str_or_c(lower_str_in(c("windows", "darwin", "linux", "sunos", "emscripten")))
-  os_eq_match <- glue("(expr[1][{platform_os}] and expr[2][{win_val}]) or (expr[1][{sys_info}] and expr[2][{os_val}])")
-  os_rev_match <- glue("(expr[2][{platform_os}] and expr[1][{win_val}]) or (expr[2][{sys_info}] and expr[1][{os_val}])")
+  str_or_c <- "
+    STR_CONST
+    or (
+      expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'c']]
+      and count(expr) >= 2
+      and not(EQ_SUB)
+      and not(expr[position() > 1 and not(STR_CONST)])
+    )
+  "
+  os_lhs <- glue("({platform_os}) or ({sys_info})")
   os_skip_true_xpath <- glue(
-    "boolean(((EQ or SPECIAL[text() = '%in%']) and ({os_eq_match})) or (EQ and ({os_rev_match})))"
+    "boolean(((EQ or SPECIAL[text() = '%in%']) and expr[1][{os_lhs}] and expr[2][{str_or_c}])",
+    " or (EQ and expr[2][{os_lhs}] and expr[1][{str_or_c}]))"
   )
-  os_skip_false_xpath <- glue("boolean(NE and (({os_eq_match}) or ({os_rev_match})))")
+  os_skip_false_xpath <- glue(
+    "boolean(NE and ((expr[1][{os_lhs}] and expr[2][{str_or_c}]) or (expr[2][{os_lhs}] and expr[1][{str_or_c}])))"
+  )
+  os_val_xpath <- glue("expr[{str_or_c}]/descendant-or-self::expr/STR_CONST")
+  supported_sysnames <- c("windows", "darwin", "linux", "sunos", "emscripten")
 
   unwrap_parens <- function(nodes) {
     is_paren <- xml_find_lgl_(nodes, paren_xpath)
@@ -318,9 +315,23 @@ testthat_skip_linter <- function() {
       "Use skip_if_not_installed() instead of checking package availability or version."
     msg[is_r_ver | is_base_pkg_ver] <-
       "Use skip_unless_r() instead of checking the R version."
-    is_os <- (skips_when_true & xml_find_lgl_(cond_nodes, os_skip_true_xpath)) |
+    is_os_cand <- (skips_when_true & xml_find_lgl_(cond_nodes, os_skip_true_xpath)) |
       (!skips_when_true & xml_find_lgl_(cond_nodes, os_skip_false_xpath))
-    msg[is_os] <- "Use skip_on_os() instead of checking the operating system."
+    if (any(is_os_cand)) {
+      os_nodes <- cond_nodes[is_os_cand]
+      is_platform <- xml_find_lgl_(os_nodes, glue("boolean(expr[{platform_os}])"))
+      sys_key <- get_r_string(os_nodes, "expr/descendant-or-self::expr[LBB or OP-LEFT-BRACKET]/expr[2]/STR_CONST")
+      vals_ok <- vapply(
+        seq_along(os_nodes),
+        function(ii) {
+          vals <- tolower(get_r_string(xml_find_all_(os_nodes[[ii]], os_val_xpath)))
+          all(vals %in% if (is_platform[ii]) "windows" else supported_sysnames)
+        },
+        logical(1L)
+      )
+      matched <- vals_ok & (is_platform | sys_key == "sysname")
+      msg[which(is_os_cand)[matched]] <- "Use skip_on_os() instead of checking the operating system."
+    }
     msg
   }
 
