@@ -112,6 +112,13 @@ line_length_linter <- function(length = 80L,
                                allow_alignment_calls = c("tribble", "rowwiseDT"),
                                allow_long_test_names = TRUE) {
   general_msg <- paste("Lines should not be more than", length, "characters.")
+  long_test_name_xpath <- glue("
+    following-sibling::expr[1][
+      STR_CONST
+      and not(preceding-sibling::expr/SYMBOL_PACKAGE[text() != 'testthat'])
+      and (following-sibling::OP-COMMA[1] | following-sibling::expr[1]/OP-LEFT-BRACE)/@col2 > {length}
+    ]
+  ")
 
   Linter(linter_level = "file", function(source_expression) {
     # Only go over complete file
@@ -134,7 +141,7 @@ line_length_linter <- function(length = 80L,
     }
 
     if (allow_long_test_names && length(long_lines) > 0L) {
-      in_test_name_idx <- is_in_long_test_name(source_expression, length, long_lines)
+      in_test_name_idx <- is_in_long_test_name(source_expression, long_test_name_xpath, long_lines)
       long_lines <- long_lines[!in_test_name_idx]
     }
 
@@ -156,18 +163,11 @@ line_length_linter <- function(length = 80L,
   })
 }
 
-is_in_long_test_name <- function(source_expression, max_length, long_idx) {
+is_in_long_test_name <- function(source_expression, desc_xpath, long_idx) {
   test_calls <- source_expression$xml_find_function_calls("test_that")
   if (length(test_calls) == 0L) {
     return(rep(FALSE, length(long_idx)))
   }
-  desc_xpath <- glue("
-    following-sibling::expr[1][
-      STR_CONST
-      and not(preceding-sibling::expr/SYMBOL_PACKAGE[text() != 'testthat'])
-      and (following-sibling::OP-COMMA[1] | following-sibling::expr[1]/OP-LEFT-BRACE)/@col2 > {max_length}
-    ]
-  ")
   desc_nodes <- xml_find_all_(test_calls, desc_xpath)
   if (length(desc_nodes) == 0L) {
     return(rep(FALSE, length(long_idx)))

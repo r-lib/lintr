@@ -90,7 +90,7 @@ return_linter <- function(
       preceding-sibling::expr/SYMBOL[{ xp_text_in_table(except) }]
     )]"
     except <- union(special_funs, except)
-    if (!defer_except) except_xpath <- glue(except_xpath_fmt, except = except)
+    except_xpath <- glue(except_xpath_fmt, except = except)
   }
 
   if (return_style == "implicit") {
@@ -125,10 +125,9 @@ return_linter <- function(
       /following-sibling::expr[last()][OP-LEFT-BRACE and expr[last()]/@line1 != @line1]
       /expr[last()]
     "
+    body_xpath <- glue(body_xpath_fmt, except_xpath = except_xpath)
     if (defer_except) {
       function_name_xpath <- "(//FUNCTION | //OP-LAMBDA)/parent::expr/preceding-sibling::expr/SYMBOL"
-    } else {
-      body_xpath <- glue(body_xpath_fmt, except_xpath = except_xpath)
     }
 
     return_call_xpath <- glue("SYMBOL_FUNCTION_CALL[{ xp_text_in_table(return_functions) }]")
@@ -157,10 +156,12 @@ return_linter <- function(
     xml <- source_expression$xml_parsed_content
     if (defer_except) {
       assigned_functions <- xml_text(xml_find_all_(xml, function_name_xpath))
-      except <-
-        union(except, assigned_functions[re_matches_logical(assigned_functions, except_regex)])
-      except_xpath <- glue(except_xpath_fmt, except = except)
-      body_xpath <- glue(body_xpath_fmt, except_xpath = except_xpath)
+      matched_except <- assigned_functions[re_matches_logical(assigned_functions, except_regex)]
+      if (length(matched_except) > 0L) {
+        except <- union(except, matched_except)
+        except_xpath <- glue(except_xpath_fmt, except = except)
+        body_xpath <- glue(body_xpath_fmt, except_xpath = except_xpath)
+      }
     }
 
     body_expr <- xml_find_all_(xml, body_xpath)
