@@ -16,6 +16,7 @@
    + reports the correct location for replacement function calls and backticked `` `foo<-` `` symbols rather than matching a getter or falling back to the outer expression (#2451, @MichaelChirico).
 * `object_name_linter()`, `object_length_linter()`, and `namespace_linter()` no longer fail when `lint("", text = ...)` is called with an empty `filename` (#3032, @MichaelChirico).
 * `absolute_path_linter()` and `nonportable_path_linter()` no longer emit `regexpr()` warnings when encountering string literals with non-UTF-8 byte escapes such as `'M\xfcller'` (#2836, @MichaelChirico).
+* `sprintf_linter()` no longer errors when arguments contain multi-line `{ ... }` blocks, inline `=` assignments, or `for` loops (#3257, @MichaelChirico).
 
 ## New and improved features
 
@@ -76,6 +77,8 @@
 * `fixed_regex_linter()`:
    + no longer flags patterns where a string is only part of the expression, e.g. `grepl(x@"b", y)` or `grepl(pkg::"c", y)` (#3234, @adityaruplaha).
    + with `allow_unescaped = TRUE`, no longer flags regular expressions that are not actually static, such as `^abc`, `a.*b`, or `\\d+` (#3242, @arminazimi).
+* `fixed_regex_linter()` no longer flags patterns where a string is only part of the expression, e.g. `grepl(x@"b", y)` or `grepl(pkg::"c", y)` (#3234, @adityaruplaha).
+* `fixed_regex_linter()` and `string_boundary_linter()` no longer treat `\\<` and `\\>` as the literal characters `<` and `>`. They are word boundaries in TRE, the default regex engine, and only literals with `perl = TRUE` or in {stringr} (#1478, @zerafachris).
 
 ### Lint accuracy fixes: removing false negatives
 
