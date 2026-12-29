@@ -77,7 +77,6 @@
 * `fixed_regex_linter()`:
    + no longer flags patterns where a string is only part of the expression, e.g. `grepl(x@"b", y)` or `grepl(pkg::"c", y)` (#3234, @adityaruplaha).
    + with `allow_unescaped = TRUE`, no longer flags regular expressions that are not actually static, such as `^abc`, `a.*b`, or `\\d+` (#3242, @arminazimi).
-* `fixed_regex_linter()` no longer flags patterns where a string is only part of the expression, e.g. `grepl(x@"b", y)` or `grepl(pkg::"c", y)` (#3234, @adityaruplaha).
 * `fixed_regex_linter()` and `string_boundary_linter()` no longer treat `\\<` and `\\>` as the literal characters `<` and `>`. They are word boundaries in TRE, the default regex engine, and only literals with `perl = TRUE` or in {stringr} (#1478, @zerafachris).
 
 ### Lint accuracy fixes: removing false negatives

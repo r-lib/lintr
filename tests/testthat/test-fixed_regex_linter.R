@@ -507,6 +507,7 @@ test_that("allow_unescaped=TRUE does not lint non-static regex patterns (#3242)"
   expect_no_lint('grepl("^abc", x)', linter)
   expect_no_lint('grepl("a.*b", x)', linter)
   expect_no_lint('grepl("\\\\d+", x)', linter)
+  expect_no_lint('grepl("\\\\.csv$", x)', linter)
 })
 
 local({
