@@ -139,6 +139,8 @@ implicit_coercion_linter <- function(coercers = c("anyDuplicated", "bitwAnd", "b
     count(ancestor::expr[OP-EXCLAMATION])
     - count(ancestor::expr[{non_neg_wrapper}][1]/ancestor-or-self::expr[OP-EXCLAMATION])
   ")
+  literal_xpath <- glue("boolean({literal_cond})")
+  arith_xpath <- glue("boolean({arith_cond})")
 
   get_lint_message <- function(bad_expr, is_call, is_literal, is_arith, is_negated) {
     msg <- character(length(bad_expr))
@@ -178,8 +180,8 @@ implicit_coercion_linter <- function(coercers = c("anyDuplicated", "bitwAnd", "b
       return(list())
     }
 
-    is_literal <- xml_find_lgl_(bad_expr, glue("boolean({literal_cond})"))
-    is_arith <- xml_find_lgl_(bad_expr, glue("boolean({arith_cond})"))
+    is_literal <- xml_find_lgl_(bad_expr, literal_xpath)
+    is_arith <- xml_find_lgl_(bad_expr, arith_xpath)
     is_call <- !is_literal & !is_arith
 
     target_nodes <- bad_expr
