@@ -100,7 +100,6 @@
 #' @evalRd rd_tags("testthat_skip_linter")
 #' @seealso [linters] for a complete list of linters available in lintr.
 #' @export
-# nolint next: cyclocomp_linter. Helpers in factory inflate complexity (gaborcsardi/cyclocomp#30).
 testthat_skip_linter <- function() {
   not_kwarg_cond <- "not(preceding-sibling::*[not(self::COMMENT)][1][self::EQ_SUB])"
   no_empty_pos_before <- "
@@ -295,126 +294,39 @@ testthat_skip_linter <- function() {
     R_COVR = "skip_on_covr()",
     IS_BIOC_BUILD_MACHINE = "skip_on_bioc()"
   )
-  sys_getenv_cond <- "expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'Sys.getenv']]"
-  env_str_cond <- glue("
-    ({sys_getenv_cond})
+  sys_getenv <- "expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'Sys.getenv']]"
+  env_str <- glue("
+    ({sys_getenv})
     or (
       expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'tolower' or text() = 'toupper']]
       and count(expr) = 2
-      and expr[2][{sys_getenv_cond}]
+      and expr[2][{sys_getenv}]
     )
   ")
-  getenv_x_xpath <- glue("
-    expr[
+  env_eq_xpath <- glue("boolean(
+    (EQ or NE)
+    and ((expr[1][{env_str}] and expr[2][STR_CONST]) or (expr[2][{env_str}] and expr[1][STR_CONST]))
+  )")
+  env_ident_xpath <- glue("boolean(
+    expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'identical']]
+    and count(expr) = 3
+    and not(EQ_SUB)
+    and ((expr[2][{env_str}] and expr[3][STR_CONST]) or (expr[3][{env_str}] and expr[2][STR_CONST]))
+  )")
+  env_nz_or_lgl_xpath <- glue("boolean(
+    expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'nzchar' or text() = 'as.logical']]
+    and count(expr) = 2
+    and expr[2][{sys_getenv}]
+  )")
+  env_var_xpath <- glue("
+    descendant-or-self::expr[{sys_getenv}]/expr[
       preceding-sibling::*[not(self::COMMENT)][1][self::EQ_SUB]
         /preceding-sibling::*[not(self::COMMENT)][1][self::SYMBOL_SUB[text() = 'x']]
     ]/STR_CONST
-    | self::expr[not(SYMBOL_SUB[text() = 'x'])]/expr[{not_kwarg_cond}][2]/STR_CONST
+    | descendant-or-self::expr[{sys_getenv} and not(SYMBOL_SUB[text() = 'x'])]/expr[{not_kwarg_cond}][2]/STR_CONST
   ")
-  truthy_lits <- c("true", "1")
-  falsy_lits <- c("", "false", "0")
-
-  is_true_xpath <- "
-    boolean(
-      expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'isTRUE']]
-      and count(expr) = 2
-    )
-  "
-  is_false_xpath <- "
-    boolean(
-      expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'isFALSE']]
-      and count(expr) = 2
-    )
-  "
-  nzchar_or_as_lgl_xpath <- glue("
-    boolean(
-      expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'nzchar' or text() = 'as.logical']]
-      and count(expr) = 2
-      and expr[2][{sys_getenv_cond}]
-    )
-  ")
-  identical_env_xpath <- "
-    boolean(
-      expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'identical']]
-      and count(expr) = 3
-      and not(EQ_SUB)
-    )
-  "
-
-  match_env_var <- function(node, skips_when_true) {
-    if (xml_find_lgl_(node, single_outer_neg_xpath)) {
-      node <- xml_find_first_(node, "expr")
-      skips_when_true <- !skips_when_true
-    }
-    if (xml_find_lgl_(node, is_true_xpath)) {
-      node <- xml_find_first_(node, "expr[2]")
-    } else if (xml_find_lgl_(node, is_false_xpath)) {
-      node <- xml_find_first_(node, "expr[2]")
-      skips_when_true <- !skips_when_true
-    }
-
-    getenv_node <- NULL
-    tests_truthy <- NA
-    if (xml_find_lgl_(node, nzchar_or_as_lgl_xpath)) {
-      getenv_node <- xml_find_first_(node, "expr[2]")
-      tests_truthy <- TRUE
-    } else if (xml_find_lgl_(node, "boolean(EQ or NE)")) {
-      is_eq <- xml_find_lgl_(node, "boolean(EQ)")
-      lhs <- xml_find_first_(node, "expr[1]")
-      rhs <- xml_find_first_(node, "expr[2]")
-      if (xml_find_lgl_(lhs, glue("boolean({env_str_cond})")) && xml_find_lgl_(rhs, "boolean(STR_CONST)")) {
-        env_side <- lhs
-        lit_side <- rhs
-      } else if (xml_find_lgl_(rhs, glue("boolean({env_str_cond})")) && xml_find_lgl_(lhs, "boolean(STR_CONST)")) {
-        env_side <- rhs
-        lit_side <- lhs
-      } else {
-        return(NA_character_)
-      }
-      lit_val <- tolower(get_r_string(lit_side, "STR_CONST"))
-      if (lit_val %in% truthy_lits) {
-        tests_truthy <- is_eq
-      } else if (lit_val %in% falsy_lits) {
-        tests_truthy <- !is_eq
-      } else {
-        return(NA_character_)
-      }
-      getenv_node <- xml_find_first_(env_side, glue("descendant-or-self::expr[{sys_getenv_cond}]"))
-    } else if (xml_find_lgl_(node, identical_env_xpath)) {
-      arg1 <- xml_find_first_(node, "expr[2]")
-      arg2 <- xml_find_first_(node, "expr[3]")
-      if (xml_find_lgl_(arg1, glue("boolean({env_str_cond})")) && xml_find_lgl_(arg2, "boolean(STR_CONST)")) {
-        env_side <- arg1
-        lit_side <- arg2
-      } else if (xml_find_lgl_(arg2, glue("boolean({env_str_cond})")) && xml_find_lgl_(arg1, "boolean(STR_CONST)")) {
-        env_side <- arg2
-        lit_side <- arg1
-      } else {
-        return(NA_character_)
-      }
-      lit_val <- tolower(get_r_string(lit_side, "STR_CONST"))
-      if (lit_val %in% truthy_lits) {
-        tests_truthy <- TRUE
-      } else if (lit_val %in% falsy_lits) {
-        tests_truthy <- FALSE
-      } else {
-        return(NA_character_)
-      }
-      getenv_node <- xml_find_first_(env_side, glue("descendant-or-self::expr[{sys_getenv_cond}]"))
-    } else {
-      return(NA_character_)
-    }
-
-    env_var <- get_r_string(getenv_node, getenv_x_xpath)
-    if (is.na(env_var) || !env_var %in% names(env_helper_map)) {
-      return(NA_character_)
-    }
-    expected_truthy <- env_var != "NOT_CRAN"
-    if ((skips_when_true == tests_truthy) != expected_truthy) {
-      return(NA_character_)
-    }
-    env_var
-  }
+  is_true_xpath <- "boolean(expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'isTRUE']] and count(expr) = 2)"
+  is_false_xpath <- "boolean(expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'isFALSE']] and count(expr) = 2)"
 
   unwrap_parens <- function(nodes) {
     is_paren <- xml_find_lgl_(nodes, paren_xpath)
@@ -477,16 +389,38 @@ testthat_skip_linter <- function() {
       matched <- vals_ok & (is_platform | sys_key == "sysname")
       msg[which(is_os_cand)[matched]] <- "Use skip_on_os() instead of checking the operating system."
     }
-    has_sys_getenv <- xml_find_lgl_(cond_nodes, "boolean(.//SYMBOL_FUNCTION_CALL[text() = 'Sys.getenv'])")
-    for (ii in which(has_sys_getenv)) {
-      env_var <- match_env_var(cond_nodes[[ii]], skips_when_true[ii])
-      if (!is.na(env_var)) {
-        msg[ii] <- sprintf(
-          "Use %s instead of checking Sys.getenv('%s').",
-          env_helper_map[[env_var]],
-          env_var
-        )
-      }
+    has_env <- xml_find_lgl_(cond_nodes, "boolean(.//SYMBOL_FUNCTION_CALL[text() = 'Sys.getenv'])")
+    if (any(has_env)) {
+      env_nodes <- cond_nodes[has_env]
+      env_skips <- rep_len(skips_when_true, length(cond_nodes))[has_env]
+      is_bang <- xml_find_lgl_(env_nodes, single_outer_neg_xpath)
+      env_nodes[is_bang] <- xml_find_first_(env_nodes[is_bang], "expr")
+      env_skips[is_bang] <- !env_skips[is_bang]
+
+      is_true <- xml_find_lgl_(env_nodes, is_true_xpath)
+      is_false <- xml_find_lgl_(env_nodes, is_false_xpath)
+      is_wrap <- is_true | is_false
+      env_nodes[is_wrap] <- xml_find_first_(env_nodes[is_wrap], "expr[2]")
+      env_skips[is_false] <- !env_skips[is_false]
+
+      is_nz <- xml_find_lgl_(env_nodes, env_nz_or_lgl_xpath)
+      is_eq <- xml_find_lgl_(env_nodes, env_eq_xpath)
+      is_id <- xml_find_lgl_(env_nodes, env_ident_xpath)
+      lit_val <- tolower(get_r_string(env_nodes, "expr/STR_CONST"))
+      is_lit_true <- lit_val %in% c("true", "1")
+      is_lit_false <- lit_val %in% c("", "false", "0")
+      is_ne <- xml_find_lgl_(env_nodes, "boolean(NE)")
+      is_truthy <- is_nz | (is_id & is_lit_true) | (is_eq & ifelse(is_ne, is_lit_false, is_lit_true))
+      is_falsy <- (is_id & is_lit_false) | (is_eq & ifelse(is_ne, is_lit_true, is_lit_false))
+      env_var <- get_r_string(env_nodes, env_var_xpath)
+      matched <- (is_truthy | is_falsy) & env_var %in% names(env_helper_map) &
+        (env_skips == is_truthy) == (env_var != "NOT_CRAN")
+      idx <- which(has_env)[matched]
+      msg[idx] <- sprintf(
+        "Use %s instead of checking Sys.getenv('%s').",
+        env_helper_map[env_var[matched]],
+        env_var[matched]
+      )
     }
     msg
   }
