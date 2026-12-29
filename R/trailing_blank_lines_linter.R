@@ -26,7 +26,7 @@
 #' @seealso [linters] for a complete list of linters available in lintr.
 #' @export
 trailing_blank_lines_linter <- function() {
-  Linter(function(source_expression) {
+  Linter(linter_level = "file", function(source_expression) {
     blanks <- re_matches(
       source_expression$file_lines,
       rex(start, any_spaces, end)
