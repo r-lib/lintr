@@ -15,9 +15,9 @@ xml2lang <- function(x) {
   line1 <- as.integer(xml_attr_(leaves, "line1"))
   line2 <- as.integer(xml_attr_(leaves, "line2"))
   sep <- ifelse(
-    line1[-1L] > line2[-length(leaves)] & xml_name_(leaves[-1L]) != "ELSE",
-    "\n",
-    " "
+    line1[-1L] <= line2[-length(leaves)] | xml_name_(leaves[-1L]) == "ELSE",
+    " ",
+    "\n"
   )
   str2lang(paste0(xml_text(leaves), c(sep, ""), collapse = ""))
 }
