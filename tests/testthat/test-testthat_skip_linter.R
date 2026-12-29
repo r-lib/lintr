@@ -95,6 +95,7 @@ test_that("testthat_skip_linter skips allowed usages", {
 
   # Non-version R.version.string / tcltk / no-version skip_if_not_installed() checks
   expect_no_lint("skip_if(grepl('Under development', R.version.string))", linter)
+  expect_no_lint('skip_if(R.version[[R"(os)"]] == "darwin")', linter)
   expect_no_lint("skip_if_not_installed('base')", linter)
   expect_no_lint("skip_if_not_installed('base', NULL)", linter)
   expect_no_lint("skip_if_not_installed('tcltk', '4.1.0')", linter)
@@ -226,6 +227,7 @@ test_that("testthat_skip_linter recommends skip_unless_r() and skip_if_not_insta
   expect_lint("skip_if(compareVersion(as.character(getRversion()), '4.1.0') < 0)", r_ver_msg, linter)
   expect_lint(R"(skip_if(grepl('^3\\.', getRversion())))", r_ver_msg, linter)
   expect_lint("skip_if(R.version[['major']] < '4')", r_ver_msg, linter)
+  expect_lint('skip_if(R.version[[R"(major)"]] < "4")', r_ver_msg, linter)
   expect_lint("skip_if_not_installed('base', '4.0.0')", base_pkg_msg, linter)
   expect_lint("skip_if_not_installed(minimum_version = '4.1.0', pkg = 'stats')", base_pkg_msg, linter)
 

@@ -151,27 +151,25 @@ testthat_skip_linter <- function() {
   "
 
   get_r_ver <- ".//SYMBOL_FUNCTION_CALL[text() = 'getRversion' and not(parent::expr/OP-DOLLAR)]"
-  r_version_obj <-
-    "SYMBOL[text() = 'R.version'] or expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'R.Version']]"
-  major_minor_str <- R"{
-    STR_CONST[text() = "'major'" or text() = '"major"' or text() = "'minor'" or text() = '"minor"']
-  }"
-  r_version_field <- glue("
-    (OP-DOLLAR and expr[1][{r_version_obj}] and SYMBOL[text() = 'major' or text() = 'minor'])
-    or ((LBB or OP-LEFT-BRACKET) and expr[1][{r_version_obj}] and expr[2][{major_minor_str}])
-  ")
   r_version_xpath <- glue("
     boolean(
-      ((LT or LE or GT or GE or EQ or NE) and expr[{get_r_ver} or descendant-or-self::expr[{r_version_field}]])
+      ((LT or LE or GT or GE or EQ or NE) and expr[{get_r_ver}])
       or (expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'grepl']] and expr[{get_r_ver}])
     )
   ")
+  r_version_obj <-
+    "SYMBOL[text() = 'R.version'] or expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'R.Version']]"
+  r_version_key_xpath <- glue("
+    self::expr[LT or LE or GT or GE or EQ or NE]/expr/descendant-or-self::expr[
+      OP-DOLLAR and expr[1][{r_version_obj}]
+    ]/*[self::SYMBOL or self::STR_CONST]
+    | self::expr[LT or LE or GT or GE or EQ or NE]/expr/descendant-or-self::expr[
+      (LBB or OP-LEFT-BRACKET) and expr[1][{r_version_obj}]
+    ]/expr[2]/STR_CONST
+  ")
 
   # Base R packages track R's version; omit "tcltk" since it can be absent on headless builds
-  base_r_pkgs <- c(
-    "base", "compiler", "datasets", "graphics", "grDevices", "grid",
-    "methods", "parallel", "splines", "stats", "stats4", "tools", "utils"
-  )
+  base_r_pkgs <- setdiff(standard_package_names()$base, "tcltk")
   skip_installed_pkg_xpath <- glue("
     expr[
       preceding-sibling::*[not(self::COMMENT)][1][self::EQ_SUB]
@@ -209,8 +207,9 @@ testthat_skip_linter <- function() {
       return(character())
     }
     msg <- default_msg
-    msg[xml_find_lgl_(cond_nodes, r_version_xpath)] <-
-      "Use skip_unless_r() instead of comparing the R version."
+    is_r_ver <- xml_find_lgl_(cond_nodes, r_version_xpath) |
+      get_r_string(cond_nodes, r_version_key_xpath) %in% c("major", "minor")
+    msg[is_r_ver] <- "Use skip_unless_r() instead of comparing the R version."
     is_pkg <- (skips_when_true & xml_find_lgl_(cond_nodes, pkg_skip_true_xpath)) |
       (!skips_when_true & xml_find_lgl_(cond_nodes, pkg_skip_false_xpath))
     msg[is_pkg] <-

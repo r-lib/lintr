@@ -12,6 +12,13 @@ if (!exists("%||%", "package:base")) {
   get(f, envir = asNamespace(p))
 }
 
+# TODO(R>=4.4.0): remove this and use tools::standard_package_names() directly.
+standard_package_names <- function() {
+  fun <- get0("standard_package_names", envir = asNamespace("tools"), inherits = FALSE) %||%
+    ("tools" %:::% ".get_standard_package_names")
+  fun()
+}
+
 flatten_lints <- function(x) {
   x <- flatten_list(x, class = "lint")
   class(x) <- "lints"
