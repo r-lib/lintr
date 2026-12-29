@@ -220,9 +220,9 @@ test_that("suggested expressions remain useful at numerical extremes", {
     list(code = "log(beta(a, b))", values = list(a = 1000.0, b = 1000.0), expected = lbeta(1000.0, 1000.0)),
     list(code = "qnorm(1 - p)", values = list(p = 1e-20), expected = qnorm(1e-20, lower.tail = FALSE)),
     list(
-      code = "qnorm(1 - 0.9999999999999999)",
+      code = "qnorm(1 - 0.99999999999999967)",
       values = list(),
-      expected = qnorm(0.9999999999999999, lower.tail = FALSE)
+      expected = qnorm(0.99999999999999967, lower.tail = FALSE)
     )
   )
   for (case in cases) {
