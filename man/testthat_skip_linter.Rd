@@ -31,8 +31,6 @@ or inside \code{test_that()}) so skipped tests are tracked and reported by
 checking \code{Sys.getenv("NOT_CRAN")}, \code{Sys.getenv("CI")},
 \code{Sys.getenv("R_COVR")}, or \code{Sys.getenv("IS_BIOC_BUILD_MACHINE")}
 }
-\item Prefer \code{skip_on_ci()} over superseded \code{\link[testthat:skip_on_travis]{testthat::skip_on_travis()}} and
-\code{\link[testthat:skip_on_appveyor]{testthat::skip_on_appveyor()}}.
 }
 }
 \examples{

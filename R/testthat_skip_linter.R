@@ -21,8 +21,6 @@
 #'      [testthat::skip_on_covr()], and [testthat::skip_on_bioc()] instead of
 #'      checking `Sys.getenv("NOT_CRAN")`, `Sys.getenv("CI")`,
 #'      `Sys.getenv("R_COVR")`, or `Sys.getenv("IS_BIOC_BUILD_MACHINE")`
-#' 6. Prefer `skip_on_ci()` over superseded [testthat::skip_on_travis()] and
-#'    [testthat::skip_on_appveyor()].
 #'
 #' @examples
 #' # will produce lints
@@ -294,6 +292,8 @@ testthat_skip_linter <- function() {
     R_COVR = "skip_on_covr()",
     IS_BIOC_BUILD_MACHINE = "skip_on_bioc()"
   )
+  env_lit_values <- c("true", "1", "", "false", "0")
+  env_lit_truthy <- c(TRUE, TRUE, FALSE, FALSE, FALSE)
   sys_getenv <- "expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'Sys.getenv']]"
   env_str <- glue("
     ({sys_getenv})
@@ -303,30 +303,38 @@ testthat_skip_linter <- function() {
       and expr[2][{sys_getenv}]
     )
   ")
-  env_eq_xpath <- glue("boolean(
-    (EQ or NE)
-    and ((expr[1][{env_str}] and expr[2][STR_CONST]) or (expr[2][{env_str}] and expr[1][STR_CONST]))
+  env_cmp_xpath <- glue("boolean(
+    (
+      EQ or NE
+      or (expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'identical']] and count(expr) = 3 and not(EQ_SUB))
+    )
+    and expr[{env_str}]
+    and expr[STR_CONST]
   )")
-  env_ident_xpath <- glue("boolean(
-    expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'identical']]
-    and count(expr) = 3
-    and not(EQ_SUB)
-    and ((expr[2][{env_str}] and expr[3][STR_CONST]) or (expr[3][{env_str}] and expr[2][STR_CONST]))
-  )")
-  env_nz_or_lgl_xpath <- glue("boolean(
+  env_lgl <- glue("
     expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'nzchar' or text() = 'as.logical']]
     and count(expr) = 2
     and expr[2][{sys_getenv}]
+  ")
+  env_truthy_call_xpath <- glue("boolean(
+    ({env_lgl})
+    or (
+      expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'isTRUE']]
+      and count(expr) = 2
+      and expr[2][{env_lgl}]
+    )
+  )")
+  env_falsy_call_xpath <- glue("boolean(
+    expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'isFALSE']]
+    and count(expr) = 2
+    and expr[2][{env_lgl}]
   )")
   env_var_xpath <- glue("
     descendant-or-self::expr[{sys_getenv}]/expr[
-      preceding-sibling::*[not(self::COMMENT)][1][self::EQ_SUB]
-        /preceding-sibling::*[not(self::COMMENT)][1][self::SYMBOL_SUB[text() = 'x']]
+      preceding-sibling::*[not(self::COMMENT)][2][self::SYMBOL_SUB[text() = 'x']]
     ]/STR_CONST
     | descendant-or-self::expr[{sys_getenv} and not(SYMBOL_SUB[text() = 'x'])]/expr[{not_kwarg_cond}][2]/STR_CONST
   ")
-  is_true_xpath <- "boolean(expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'isTRUE']] and count(expr) = 2)"
-  is_false_xpath <- "boolean(expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'isFALSE']] and count(expr) = 2)"
 
   unwrap_parens <- function(nodes) {
     is_paren <- xml_find_lgl_(nodes, paren_xpath)
@@ -389,34 +397,23 @@ testthat_skip_linter <- function() {
       matched <- vals_ok & (is_platform | sys_key == "sysname")
       msg[which(is_os_cand)[matched]] <- "Use skip_on_os() instead of checking the operating system."
     }
-    has_env <- xml_find_lgl_(cond_nodes, "boolean(.//SYMBOL_FUNCTION_CALL[text() = 'Sys.getenv'])")
+    env_var <- get_r_string(cond_nodes, env_var_xpath)
+    has_env <- env_var %in% names(env_helper_map)
     if (any(has_env)) {
       env_nodes <- cond_nodes[has_env]
-      env_skips <- rep_len(skips_when_true, length(cond_nodes))[has_env]
-      is_bang <- xml_find_lgl_(env_nodes, single_outer_neg_xpath)
-      env_nodes[is_bang] <- xml_find_first_(env_nodes[is_bang], "expr")
-      env_skips[is_bang] <- !env_skips[is_bang]
+      env_var <- env_var[has_env]
+      checks_truthy <- rep(NA, length(env_nodes))
+      checks_truthy[xml_find_lgl_(env_nodes, env_truthy_call_xpath)] <- TRUE
+      checks_truthy[xml_find_lgl_(env_nodes, env_falsy_call_xpath)] <- FALSE
+      is_cmp <- xml_find_lgl_(env_nodes, env_cmp_xpath)
+      lit <- tolower(get_r_string(env_nodes[is_cmp], "expr/STR_CONST"))
+      lit_truthy <- env_lit_truthy[match(lit, env_lit_values)]
+      checks_truthy[is_cmp] <- xor(lit_truthy, xml_find_lgl_(env_nodes[is_cmp], "boolean(NE)"))
 
-      is_true <- xml_find_lgl_(env_nodes, is_true_xpath)
-      is_false <- xml_find_lgl_(env_nodes, is_false_xpath)
-      is_wrap <- is_true | is_false
-      env_nodes[is_wrap] <- xml_find_first_(env_nodes[is_wrap], "expr[2]")
-      env_skips[is_false] <- !env_skips[is_false]
-
-      is_nz <- xml_find_lgl_(env_nodes, env_nz_or_lgl_xpath)
-      is_eq <- xml_find_lgl_(env_nodes, env_eq_xpath)
-      is_id <- xml_find_lgl_(env_nodes, env_ident_xpath)
-      lit_val <- tolower(get_r_string(env_nodes, "expr/STR_CONST"))
-      is_lit_true <- lit_val %in% c("true", "1")
-      is_lit_false <- lit_val %in% c("", "false", "0")
-      is_ne <- xml_find_lgl_(env_nodes, "boolean(NE)")
-      is_truthy <- is_nz | (is_id & is_lit_true) | (is_eq & ifelse(is_ne, is_lit_false, is_lit_true))
-      is_falsy <- (is_id & is_lit_false) | (is_eq & ifelse(is_ne, is_lit_true, is_lit_false))
-      env_var <- get_r_string(env_nodes, env_var_xpath)
-      matched <- (is_truthy | is_falsy) & env_var %in% names(env_helper_map) &
-        (env_skips == is_truthy) == (env_var != "NOT_CRAN")
-      idx <- which(has_env)[matched]
-      msg[idx] <- sprintf(
+      # NOT_CRAN skips when falsy; CI, R_COVR, and IS_BIOC_BUILD_MACHINE skip when truthy
+      want_truthy <- skips_when_true[has_env] == (env_var != "NOT_CRAN")
+      matched <- !is.na(checks_truthy) & checks_truthy == want_truthy
+      msg[which(has_env)[matched]] <- sprintf(
         "Use %s instead of checking Sys.getenv('%s').",
         env_helper_map[env_var[matched]],
         env_var[matched]
@@ -434,7 +431,6 @@ testthat_skip_linter <- function() {
     skip_calls <- source_expression$xml_find_function_calls("skip")
     skip_if_calls <- source_expression$xml_find_function_calls(c("skip_if", "skip_if_not"))
     skip_installed_calls <- source_expression$xml_find_function_calls("skip_if_not_installed")
-    superseded_calls <- source_expression$xml_find_function_calls(c("skip_on_travis", "skip_on_appveyor"))
 
     if_test_that_lints <- xml_nodes_to_lints(
       xml_find_all_(test_that_calls, if_test_that_xpath),
@@ -480,14 +476,6 @@ testthat_skip_linter <- function() {
       type = "warning"
     )
 
-    superseded_expr <- xml_find_all_(superseded_calls, "parent::expr[not(expr[1]/OP-DOLLAR)]")
-    superseded_lints <- xml_nodes_to_lints(
-      superseded_expr,
-      source_expression,
-      lint_message = sprintf("Use skip_on_ci() instead of superseded %s().", xp_call_name(superseded_expr)),
-      type = "warning"
-    )
-
-    c(if_test_that_lints, if_return_lints, if_skip_lints, skip_if_lints, base_pkg_lints, superseded_lints)
+    c(if_test_that_lints, if_return_lints, if_skip_lints, skip_if_lints, base_pkg_lints)
   })
 }
