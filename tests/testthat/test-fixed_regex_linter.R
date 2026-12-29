@@ -485,6 +485,10 @@ test_that("\\< and \\> are only static when they aren't word boundaries", {
 
   # an escaped backslash followed by '<' is static in any engine
   expect_lint(R"{grepl('\\\\<', x)}", rex::rex(R"(Use "\\<" with fixed = TRUE)"), linter)
+
+  # an escaped backslash followed by \< is still a word boundary in the default engine
+  expect_no_lint(R"{grepl('\\\\\\<', x)}", linter)
+  expect_lint(R"{grepl('\\\\\\<', x, perl = TRUE)}", rex::rex(R"(Use "\\<" with fixed = TRUE)"), linter)
 })
 
 test_that("'unescaped' regex can optionally be skipped", {
