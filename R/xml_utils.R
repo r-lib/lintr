@@ -2,14 +2,24 @@
 
 #' str2lang, but for xml children.
 #'
-#' [xml2::xml_text()] is deceptively close to obviating this helper, but it collapses
-#'   text across lines. R is _mostly_ whitespace-agnostic, so this only matters in some edge cases,
-#'   in particular when there are comments within an expression (`<expr>` node). See #1919.
+#' [xml2::xml_text()] collapses whitespace across tokens and lines, breaking
+#'   keyword separation (e.g., `else`, #2131), comments (#1919), and multi-line
+#'   blocks (#3257). Reconstructing from leaf tokens while restoring newlines
+#'   between tokens on different lines (except before `ELSE`) avoids both
+#'   container-node duplication (`<equal_assign>`, `<forcond>`, `<exprlist>`)
+#'   and collapsed multi-line statements.
 #'
 #' @noRd
 xml2lang <- function(x) {
-  x_strip_comments <- xml_find_all_(x, ".//*[not(self::COMMENT or self::expr)]")
-  str2lang(paste(xml_text(x_strip_comments), collapse = " "))
+  leaves <- xml_find_all_(x, "descendant-or-self::*[not(*) and not(self::COMMENT)]")
+  line1 <- as.integer(xml_attr_(leaves, "line1"))
+  line2 <- as.integer(xml_attr_(leaves, "line2"))
+  sep <- ifelse(
+    line1[-1L] > line2[-length(leaves)] & xml_name_(leaves[-1L]) != "ELSE",
+    "\n",
+    " "
+  )
+  str2lang(paste0(xml_text(leaves), c(sep, ""), collapse = ""))
 }
 
 # TODO(r-lib/xml2#341): Use xml_clone() instead.
