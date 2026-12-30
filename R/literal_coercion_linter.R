@@ -114,7 +114,7 @@ literal_coercion_linter <- function() {
     xml_nodes_to_lints(
       bad_expr,
       source_expression = source_expression,
-      lint_message = get_lint_message(bad_expr),
+      lint_message = get_lint_message,
       type = "warning"
     )
   })

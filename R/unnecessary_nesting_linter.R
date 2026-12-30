@@ -308,7 +308,7 @@ unnecessary_nesting_linter <- function(
     unnecessary_nested_if_lints <- xml_nodes_to_lints(
       unnecessary_nested_if_expr,
       source_expression = source_expression,
-      lint_message = get_nested_if_message(unnecessary_nested_if_expr),
+      lint_message = get_nested_if_message,
       type = "warning"
     )
 

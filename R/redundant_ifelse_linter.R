@@ -94,11 +94,11 @@ redundant_ifelse_linter <- function(allow10 = FALSE) {
     xml_targets <- source_expression$xml_find_function_calls(ifelse_funs)
 
     tf_expr <- xml_find_all_(xml_targets, tf_xpath)
-    lints <- xml_nodes_to_lints(tf_expr, source_expression, get_tf_message(tf_expr), type = "warning")
+    lints <- xml_nodes_to_lints(tf_expr, source_expression, get_tf_message, type = "warning")
 
     if (!allow10) {
       num_expr <- xml_find_all_(xml_targets, num_xpath)
-      lints <- c(lints, xml_nodes_to_lints(num_expr, source_expression, get_num_message(num_expr), type = "warning"))
+      lints <- c(lints, xml_nodes_to_lints(num_expr, source_expression, get_num_message, type = "warning"))
     }
 
     lints

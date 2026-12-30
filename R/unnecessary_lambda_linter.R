@@ -254,7 +254,7 @@ unnecessary_lambda_linter <- function(allow_comparison = FALSE) {
       inner_comparison_lints <- xml_nodes_to_lints(
         inner_comparison_expr,
         source_expression = source_expression,
-        lint_message = get_inner_comparison_message(inner_comparison_expr),
+        lint_message = get_inner_comparison_message,
         type = "warning"
       )
     }

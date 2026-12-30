@@ -161,7 +161,7 @@ sort_linter <- function() {
     order_lints <- xml_nodes_to_lints(
       order_expr,
       source_expression = source_expression,
-      lint_message = get_order_message(order_expr),
+      lint_message = get_order_message,
       type = "warning"
     )
 
@@ -198,7 +198,7 @@ sort_linter <- function() {
     rev_sort_lints <- xml_nodes_to_lints(
       rev_sort_calls,
       source_expression = source_expression,
-      lint_message = get_rev_sort_message(rev_sort_calls),
+      lint_message = get_rev_sort_message,
       type = "warning"
     )
 

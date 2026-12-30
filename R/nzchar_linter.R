@@ -143,7 +143,7 @@ nzchar_linter <- function() {
     comparison_lints <- xml_nodes_to_lints(
       comparison_expr,
       source_expression = source_expression,
-      lint_message = get_comparison_message(comparison_expr),
+      lint_message = get_comparison_message,
       type = "warning"
     )
 
