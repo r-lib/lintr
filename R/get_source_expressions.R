@@ -62,7 +62,8 @@
 #' unlink(tmp)
 #' @export
 get_source_expressions <- function(filename, lines = NULL) {
-  source_expression <- srcfile(filename, encoding = settings$encoding)
+  # getParseData() may need to recover token text. Use the lines populated below, not the file on disk.
+  source_expression <- srcfilecopy(filename, character())
 
   # Ensure English locale for terminal newline and zero-length variable warning messages
   old_lang <- set_lang("en")

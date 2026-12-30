@@ -352,6 +352,35 @@ test_that("lint(filename, text=) works with non-existent files", {
   expect_match(lints[[1L]]$filename, "file_that_does_not_exist\\.R$")
 })
 
+test_that("lint(filename, text=) reads long tokens from the supplied text (#3248)", {
+  filename <- tempfile(fileext = ".R")
+  long_name <- strrep("a", 1200L)
+  code <- paste0("`", long_name, "` <- 1")
+  lints <- lint(filename, text = code, linters = object_length_linter(1000L))
+  expect_length(lints, 1L)
+  expect_identical(basename(lints[[1L]]$filename), basename(filename))
+  expect_identical(lints[[1L]]$ranges, list(c(1L, 1202L)))
+
+  tmp <- withr::local_tempfile(fileext = ".R", lines = "x <- 1")
+  long_line <- paste0('y <- "', long_name, '"')
+  lints <- lint(tmp, text = c("x <- 1", long_line, ""), linters = line_length_linter())
+  expect_length(lints, 1L)
+  expect_identical(basename(lints[[1L]]$filename), basename(tmp))
+  expect_identical(lints[[1L]]$line_number, 2L)
+  expect_identical(lints[[1L]]$column_number, 81L)
+  expect_identical(unname(lints[[1L]]$line), long_line)
+})
+
+test_that("lint(filename, text=) reads #line directives from the supplied text (#3248)", {
+  skip_unless_r(">= 4.4.0")
+  filename <- tempfile(fileext = ".R")
+  lints <- lint(filename, text = c('#line 10 "other.R"', "x = 1"), linters = assignment_linter())
+  expect_length(lints, 1L)
+  expect_identical(basename(lints[[1L]]$filename), basename(filename))
+  expect_identical(lints[[1L]]$line_number, 2L)
+  expect_identical(lints[[1L]]$column_number, 3L)
+})
+
 test_that("lint(filename, text=) respects nolint comments", {
   lints <- lint("new.R", text = "x = 1 # nolint: assignment_linter.\n", linters = assignment_linter())
   expect_length(lints, 0L)
