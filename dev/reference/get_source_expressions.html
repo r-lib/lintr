@@ -132,7 +132,7 @@ This setting is found by taking the first valid result from the following locati
 <span class="r-out co"><span class="r-pr">#&gt;</span> $expressions</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $expressions[[1]]</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $expressions[[1]]$filename</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "/tmp/RtmpnF56pL/file19312830a2f8"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "/tmp/Rtmp3ZEEOf/file19291b431f93"</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $expressions[[1]]$line</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 1</span>
@@ -166,26 +166,33 @@ This setting is found by taking the first valid result from the following locati
 <span class="r-out co"><span class="r-pr">#&gt;</span>             res &lt;- combine_nodesets(function_call_cache, s4_slot_cache)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         else {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             if (!has_calls) {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>                 return(empty_nodeset)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>             res &lt;- function_call_cache</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     }</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     else if (include_s4_slots) {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         res &lt;- combine_nodesets(function_call_cache[call_names %in% </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             function_names], s4_slot_cache[names(s4_slot_cache) %in% </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             function_names])</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     else {</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>         include_function_idx &lt;- names(function_call_cache) %in% </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>             function_names</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>         if (include_s4_slots) {</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>             res &lt;- combine_nodesets(function_call_cache[include_function_idx], </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>                 s4_slot_cache[names(s4_slot_cache) %in% function_names])</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         if (!has_calls) {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             return(empty_nodeset)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         }</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>         else {</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>             res &lt;- function_call_cache[include_function_idx]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         include_function_idx &lt;- call_names %in% function_names</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         if (!any(include_function_idx)) {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             return(if (keep_names) empty_named_nodeset else empty_nodeset)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         }</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         res &lt;- function_call_cache[include_function_idx]</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     if (keep_names) </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         res</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     else unname(res)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> }</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;bytecode: 0x5649cef4b8f0&gt;</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;environment: 0x5649cf214b88&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;bytecode: 0x555b423c31e8&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;environment: 0x555b406ffeb0&gt;</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $expressions[[1]]$content</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] "x &lt;- 1"</span>
@@ -193,7 +200,7 @@ This setting is found by taking the first valid result from the following locati
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $expressions[[2]]</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $expressions[[2]]$filename</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "/tmp/RtmpnF56pL/file19312830a2f8"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "/tmp/Rtmp3ZEEOf/file19291b431f93"</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $expressions[[2]]$line</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 2</span>
@@ -231,26 +238,33 @@ This setting is found by taking the first valid result from the following locati
 <span class="r-out co"><span class="r-pr">#&gt;</span>             res &lt;- combine_nodesets(function_call_cache, s4_slot_cache)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         else {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             if (!has_calls) {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>                 return(empty_nodeset)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>             res &lt;- function_call_cache</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     }</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     else if (include_s4_slots) {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         res &lt;- combine_nodesets(function_call_cache[call_names %in% </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             function_names], s4_slot_cache[names(s4_slot_cache) %in% </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             function_names])</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     else {</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>         include_function_idx &lt;- names(function_call_cache) %in% </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>             function_names</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>         if (include_s4_slots) {</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>             res &lt;- combine_nodesets(function_call_cache[include_function_idx], </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>                 s4_slot_cache[names(s4_slot_cache) %in% function_names])</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         if (!has_calls) {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             return(empty_nodeset)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         }</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>         else {</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>             res &lt;- function_call_cache[include_function_idx]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         include_function_idx &lt;- call_names %in% function_names</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         if (!any(include_function_idx)) {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             return(if (keep_names) empty_named_nodeset else empty_nodeset)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         }</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         res &lt;- function_call_cache[include_function_idx]</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     if (keep_names) </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         res</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     else unname(res)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> }</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;bytecode: 0x5649cef4b8f0&gt;</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;environment: 0x5649cf208400&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;bytecode: 0x555b423c31e8&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;environment: 0x555b406ed8c8&gt;</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $expressions[[2]]$content</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] "y &lt;- x + 1"</span>
@@ -258,7 +272,7 @@ This setting is found by taking the first valid result from the following locati
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $expressions[[3]]</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $expressions[[3]]$filename</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "/tmp/RtmpnF56pL/file19312830a2f8"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "/tmp/Rtmp3ZEEOf/file19291b431f93"</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $expressions[[3]]$file_lines</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>            1            2 </span>
@@ -305,26 +319,33 @@ This setting is found by taking the first valid result from the following locati
 <span class="r-out co"><span class="r-pr">#&gt;</span>             res &lt;- combine_nodesets(function_call_cache, s4_slot_cache)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         else {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             if (!has_calls) {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>                 return(empty_nodeset)</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>             res &lt;- function_call_cache</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     }</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     else if (include_s4_slots) {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         res &lt;- combine_nodesets(function_call_cache[call_names %in% </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             function_names], s4_slot_cache[names(s4_slot_cache) %in% </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             function_names])</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>     }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     else {</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>         include_function_idx &lt;- names(function_call_cache) %in% </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>             function_names</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>         if (include_s4_slots) {</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>             res &lt;- combine_nodesets(function_call_cache[include_function_idx], </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>                 s4_slot_cache[names(s4_slot_cache) %in% function_names])</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         if (!has_calls) {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             return(empty_nodeset)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         }</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>         else {</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>             res &lt;- function_call_cache[include_function_idx]</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         include_function_idx &lt;- call_names %in% function_names</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         if (!any(include_function_idx)) {</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>             return(if (keep_names) empty_named_nodeset else empty_nodeset)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         }</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>         res &lt;- function_call_cache[include_function_idx]</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     }</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     if (keep_names) </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>         res</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>     else unname(res)</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> }</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;bytecode: 0x5649cef4b8f0&gt;</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;environment: 0x5649cf1fffe8&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;bytecode: 0x555b423c31e8&gt;</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;environment: 0x555b406c4ea8&gt;</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $expressions[[3]]$terminal_newline</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] TRUE</span>
