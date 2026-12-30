@@ -59,6 +59,11 @@
 #'   linters = testthat_skip_linter()
 #' )
 #'
+#' lint(
+#'   text = 'skip_if(nzchar(Sys.getenv("CI")))',
+#'   linters = testthat_skip_linter()
+#' )
+#'
 #' # okay
 #' lint(
 #'   text = 'test_that("my test", { skip_if_not(cond); expect_true(TRUE) })',
@@ -92,6 +97,11 @@
 #'
 #' lint(
 #'   text = 'skip_on_os("windows")',
+#'   linters = testthat_skip_linter()
+#' )
+#'
+#' lint(
+#'   text = 'skip_on_ci()',
 #'   linters = testthat_skip_linter()
 #' )
 #'
@@ -292,9 +302,9 @@ testthat_skip_linter <- function() {
     R_COVR = "skip_on_covr()",
     IS_BIOC_BUILD_MACHINE = "skip_on_bioc()"
   )
-  env_lit_values <- c("true", "1", "", "false", "0")
-  env_lit_truthy <- c(TRUE, TRUE, FALSE, FALSE, FALSE)
-  sys_getenv <- "expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'Sys.getenv']]"
+  env_lit_values <- c("true", "1", "")
+  env_lit_truthy <- c(TRUE, TRUE, FALSE)
+  sys_getenv <- "expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'Sys.getenv']] and count(expr) = 2"
   env_str <- glue("
     ({sys_getenv})
     or (
@@ -329,11 +339,16 @@ testthat_skip_linter <- function() {
     and count(expr) = 2
     and expr[2][{env_lgl}]
   )")
-  env_var_xpath <- glue("
-    descendant-or-self::expr[{sys_getenv}]/expr[
+  env_wrapper_funs <- xp_text_in_table(c("tolower", "toupper", "nzchar", "as.logical"))
+  env_x_arg <- glue("
+    expr[2][
       preceding-sibling::*[not(self::COMMENT)][2][self::SYMBOL_SUB[text() = 'x']]
+      or (not(parent::expr/SYMBOL_SUB[text() = 'x']) and {not_kwarg_cond} and {no_empty_pos_before})
     ]/STR_CONST
-    | descendant-or-self::expr[{sys_getenv} and not(SYMBOL_SUB[text() = 'x'])]/expr[{not_kwarg_cond}][2]/STR_CONST
+  ")
+  env_var_xpath <- glue("
+    expr[{sys_getenv}]/{env_x_arg}
+    | expr[expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[{env_wrapper_funs}]]]/expr[2][{sys_getenv}]/{env_x_arg}
   ")
 
   unwrap_parens <- function(nodes) {
