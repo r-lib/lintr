@@ -65,15 +65,9 @@ expect_comparison_linter <- function() {
     xml_calls <- source_expression$xml_find_function_calls("expect_true")
     bad_expr <- xml_find_all_(xml_calls, xpath)
 
-    xml_nodes_to_lints(
-      bad_expr,
-      source_expression,
-      lint_message = {
-        comparator <- xml_find_chr_(bad_expr, "string(expr[2]/*[not(self::COMMENT)][2])")
-        expectation <- comparator_expectation_map[comparator]
-        sprintf("%s(x, y) is better than expect_true(x %s y).", expectation, comparator)
-      },
-      type = "warning"
-    )
+    comparator <- xml_find_chr_(bad_expr, "string(expr[2]/*[not(self::COMMENT)][2])")
+    expectation <- comparator_expectation_map[comparator]
+    lint_message <- sprintf("%s(x, y) is better than expect_true(x %s y).", expectation, comparator)
+    xml_nodes_to_lints(bad_expr, source_expression, lint_message = lint_message, type = "warning")
   })
 }

@@ -64,18 +64,15 @@ function_argument_linter <- function() {
 
     bad_expr <- xml_find_all_(xml, xpath)
 
+    uses_missing <- xml_find_lgl_(bad_expr, used_in_missing_xpath)
+
+    missing_note <-
+      ifelse(uses_missing, " Consider setting the default to NULL and using is.null() instead of using missing()", "")
+
     xml_nodes_to_lints(
       bad_expr,
       source_expression = source_expression,
-      lint_message = {
-        uses_missing <- xml_find_lgl_(bad_expr, used_in_missing_xpath)
-        missing_note <- ifelse(
-          uses_missing,
-          " Consider setting the default to NULL and using is.null() instead of using missing()",
-          ""
-        )
-        paste0("Arguments without defaults should come before arguments with defaults.", missing_note)
-      },
+      lint_message = paste0("Arguments without defaults should come before arguments with defaults.", missing_note),
       type = "style"
     )
   })

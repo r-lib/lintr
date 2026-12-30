@@ -68,18 +68,18 @@ class_equals_linter <- function() {
     xml_calls <- source_expression$xml_find_function_calls("class")
     bad_expr <- xml_find_all_(xml_calls, xpath)
 
+    operator <- xml_find_chr_(bad_expr, "string(*[not(self::COMMENT)][2])")
+    operator[!operator %in% c("==", "!=", "%in%")] <- "is.element()" # non-operator case.
+
+    lint_message <- paste0(
+      "Use inherits(x, 'class-name'), is.<class> for S3 classes, ",
+      "or is(x, 'S4Class') for S4 classes, ",
+      "instead of comparing class(x) with ", operator, "."
+    )
     xml_nodes_to_lints(
       bad_expr,
       source_expression = source_expression,
-      lint_message = {
-        operator <- xml_find_chr_(bad_expr, "string(*[not(self::COMMENT)][2])")
-        operator[!operator %in% c("==", "!=", "%in%")] <- "is.element()" # non-operator case.
-        paste0(
-          "Use inherits(x, 'class-name'), is.<class> for S3 classes, ",
-          "or is(x, 'S4Class') for S4 classes, ",
-          "instead of comparing class(x) with ", operator, "."
-        )
-      },
+      lint_message = lint_message,
       type = "warning"
     )
   })

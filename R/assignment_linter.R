@@ -88,7 +88,6 @@ assignment_linter <- function(operator = "<-",
     operator <- match.arg(operator, all_operators, several.ok = TRUE)
   }
   no_cascading <- !any(c("<<-", "->>") %in% operator)
-  allowed_op_list <- if (length(operator) > 1L) paste("one of", toString(operator)) else operator
   trailing_assign_xpath <- paste0(
     collapse = " | ",
     c(
@@ -130,42 +129,32 @@ assignment_linter <- function(operator = "<-",
     if (!is.null(op_xpath)) {
       op_expr <- xml_find_all_(xml, op_xpath)
 
-      lints <- xml_nodes_to_lints(
-        op_expr,
-        source_expression,
-        lint_message = {
-          op_text <- xml_text(op_expr)
-          op_lint_message_fmt <- rep("Use %s for assignment, not %s.", length(op_text))
-          if (no_cascading) {
-            op_lint_message_fmt[op_text %in% c("<<-", "->>")] <- paste(
-              "Replace %2$s by assigning to a specific environment (with assign() or <-)",
-              "to avoid hard-to-predict behavior."
-            )
-          }
-          op_lint_message_fmt[op_text == "%<>%"] <-
-            "Avoid the assignment pipe %2$s; prefer pipes and assignment in separate steps."
-
-          # suppress "one argument not used by format" warnings for the special cased messages that don't include
-          # allowed_op_list.
-          suppressWarnings(sprintf(op_lint_message_fmt, allowed_op_list, op_text))
-        },
-        type = "style"
+      op_text <- xml_text(op_expr)
+      allowed_op_list <- if (length(operator) > 1L) paste("one of", toString(operator)) else operator
+      op_lint_message_fmt <- rep(
+        "Use %s for assignment, not %s.",
+        length(op_text)
       )
+      if (no_cascading) {
+        op_lint_message_fmt[op_text %in% c("<<-", "->>")] <-
+          "Replace %2$s by assigning to a specific environment (with assign() or <-) to avoid hard-to-predict behavior."
+      }
+      op_lint_message_fmt[op_text == "%<>%"] <-
+        "Avoid the assignment pipe %2$s; prefer pipes and assignment in separate steps."
+
+      # suppress "one argument not used by format" warnings for the special cased messages that don't include
+      # allowed_op_list.
+      op_lint_message <- suppressWarnings(sprintf(op_lint_message_fmt, allowed_op_list, op_text))
+      lints <- xml_nodes_to_lints(op_expr, source_expression, op_lint_message, type = "style")
     }
 
     if (!allow_trailing) {
       trailing_assign_expr <- xml_find_all_(xml, trailing_assign_xpath)
-      lints <- c(
-        lints,
-        xml_nodes_to_lints(
-          trailing_assign_expr,
-          source_expression,
-          lint_message = sprintf(
-            "Assignment %s should not be trailing at the end of a line.",
-            xml_text(trailing_assign_expr)
-          ),
-          type = "style"
-        )
+      trailing_assign_text <- xml_text(trailing_assign_expr)
+      trailing_assign_msg_fmt <- "Assignment %s should not be trailing at the end of a line."
+      trailing_assign_msg <- sprintf(trailing_assign_msg_fmt, trailing_assign_text)
+      lints <- c(lints,
+        xml_nodes_to_lints(trailing_assign_expr, source_expression, trailing_assign_msg, type = "style")
       )
     }
 

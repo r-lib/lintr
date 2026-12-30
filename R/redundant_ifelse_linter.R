@@ -64,55 +64,41 @@ redundant_ifelse_linter <- function(allow10 = FALSE) {
     )
   ]")
 
+  get_tf_message <- function(tf_expr) {
+    matched_call <- xp_call_name(tf_expr)
+    # [1] call; [2] logical condition
+    first_arg <- xml_find_chr_(tf_expr, "string(expr[3]/NUM_CONST)")
+    second_arg <- xml_find_chr_(tf_expr, "string(expr[4]/NUM_CONST)")
+    sprintf(
+      "Just use the logical condition (or its negation) directly instead of calling %s(x, %s, %s)",
+      matched_call, first_arg, second_arg
+    )
+  }
+
+  get_num_message <- function(num_expr) {
+    matched_call <- xp_call_name(num_expr)
+    # [1] call; [2] logical condition
+    first_arg <- xml_find_chr_(num_expr, "string(expr[3]/NUM_CONST)")
+    second_arg <- xml_find_chr_(num_expr, "string(expr[4]/NUM_CONST)")
+    is_numeric_01 <- first_arg %in% c("0", "1") | second_arg %in% c("0", "1")
+    coercion_function <- ifelse(is_numeric_01, "as.numeric", "as.integer")
+    is_negated <- first_arg %in% c("0", "0L")
+    replacement_argument <- ifelse(is_negated, "!x", "x")
+    sprintf(
+      "Prefer %s(%s) to %s(x, %s, %s) if really needed.",
+      coercion_function, replacement_argument, matched_call, first_arg, second_arg
+    )
+  }
+
   Linter(linter_level = "expression", function(source_expression) {
     xml_targets <- source_expression$xml_find_function_calls(ifelse_funs)
 
-    lints <- list()
-
     tf_expr <- xml_find_all_(xml_targets, tf_xpath)
-    lints <- c(
-      lints,
-      xml_nodes_to_lints(
-        tf_expr,
-        source_expression,
-        lint_message = {
-          matched_call <- xp_call_name(tf_expr)
-          # [1] call; [2] logical condition
-          first_arg <- xml_find_chr_(tf_expr, "string(expr[3]/NUM_CONST)")
-          second_arg <- xml_find_chr_(tf_expr, "string(expr[4]/NUM_CONST)")
-          sprintf(
-            "Just use the logical condition (or its negation) directly instead of calling %s(x, %s, %s)",
-            matched_call, first_arg, second_arg
-          )
-        },
-        type = "warning"
-      )
-    )
+    lints <- xml_nodes_to_lints(tf_expr, source_expression, get_tf_message(tf_expr), type = "warning")
 
     if (!allow10) {
       num_expr <- xml_find_all_(xml_targets, num_xpath)
-      lints <- c(
-        lints,
-        xml_nodes_to_lints(
-          num_expr,
-          source_expression,
-          lint_message = {
-            matched_call <- xp_call_name(num_expr)
-            # [1] call; [2] logical condition
-            first_arg <- xml_find_chr_(num_expr, "string(expr[3]/NUM_CONST)")
-            second_arg <- xml_find_chr_(num_expr, "string(expr[4]/NUM_CONST)")
-            is_numeric_01 <- first_arg %in% c("0", "1") | second_arg %in% c("0", "1")
-            coercion_function <- ifelse(is_numeric_01, "as.numeric", "as.integer")
-            is_negated <- first_arg %in% c("0", "0L")
-            replacement_argument <- ifelse(is_negated, "!x", "x")
-            sprintf(
-              "Prefer %s(%s) to %s(x, %s, %s) if really needed.",
-              coercion_function, replacement_argument, matched_call, first_arg, second_arg
-            )
-          },
-          type = "warning"
-        )
-      )
+      lints <- c(lints, xml_nodes_to_lints(num_expr, source_expression, get_num_message(num_expr), type = "warning"))
     }
 
     lints

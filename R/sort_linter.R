@@ -109,6 +109,48 @@ sort_linter <- function() {
 
   arg_values_xpath <- glue("{arguments_xpath}/following-sibling::expr[1]")
 
+  get_order_message <- function(order_expr) {
+    variable <- xml_find_chr_(
+      order_expr,
+      "string(.//SYMBOL_FUNCTION_CALL[text() = 'order']/parent::expr[1]/following-sibling::expr[1])"
+    )
+    orig_call <- sprintf("%s[%s]", variable, get_r_string(order_expr))
+
+    # Reconstruct new argument call for each expression separately
+    arguments <- vapply(order_expr, function(e) {
+      arg_names <- xml_text(xml_find_all_(e, arguments_xpath))
+      arg_values <- xml_text(xml_find_all_(e, arg_values_xpath))
+      if (!"na.last" %in% arg_names) {
+        arg_names <- c(arg_names, "na.last")
+        arg_values <- c(arg_values, "TRUE")
+      }
+      paste(arg_names, "=", arg_values, collapse = ", ")
+    }, character(1L))
+
+    new_call <- sprintf("sort(%s, %s)", variable, arguments)
+    paste0(
+      new_call, " is better than ", orig_call, ". ",
+      "Note that it's always preferable to save the output of order() for the same variable ",
+      "as a local variable than to re-compute it."
+    )
+  }
+
+  get_rev_sort_message <- function(rev_sort_calls) {
+    na_last <- xml_find_chr_(
+      rev_sort_calls,
+      "string(expr[2]/SYMBOL_SUB[text() = 'na.last']/following-sibling::expr[1]/NUM_CONST)"
+    )
+    ifelse(
+      na_last %in% c("TRUE", "FALSE", "NA"),
+      sprintf(
+        "Use sort(x, decreasing = TRUE, na.last = %s) instead of rev(sort(x, na.last = %s)).",
+        c(`TRUE` = "FALSE", `FALSE` = "TRUE", `NA` = "NA")[na_last],
+        na_last
+      ),
+      "Use sort(x, decreasing = TRUE) instead of rev(sort(x)). If present, `na.last` value needs to be flipped"
+    )
+  }
+
   Linter(linter_level = "expression", function(source_expression) {
     order_calls <- source_expression$xml_find_function_calls("order") |>
       xml_find_all_("parent::*/parent::*") |>
@@ -119,31 +161,7 @@ sort_linter <- function() {
     order_lints <- xml_nodes_to_lints(
       order_expr,
       source_expression = source_expression,
-      lint_message = {
-        variable <- xml_find_chr_(
-          order_expr,
-          "string(.//SYMBOL_FUNCTION_CALL[text() = 'order']/parent::expr[1]/following-sibling::expr[1])"
-        )
-        orig_call <- sprintf("%s[%s]", variable, get_r_string(order_expr))
-
-        # Reconstruct new argument call for each expression separately
-        arguments <- vapply(order_expr, function(e) {
-          arg_names <- xml_text(xml_find_all_(e, arguments_xpath))
-          arg_values <- xml_text(xml_find_all_(e, arg_values_xpath))
-          if (!"na.last" %in% arg_names) {
-            arg_names <- c(arg_names, "na.last")
-            arg_values <- c(arg_values, "TRUE")
-          }
-          paste(arg_names, "=", arg_values, collapse = ", ")
-        }, character(1L))
-
-        new_call <- sprintf("sort(%s, %s)", variable, arguments)
-        paste0(
-          new_call, " is better than ", orig_call, ". ",
-          "Note that it's always preferable to save the output of order() for the same variable ",
-          "as a local variable than to re-compute it."
-        )
-      },
+      lint_message = get_order_message(order_expr),
       type = "warning"
     )
 
@@ -180,21 +198,7 @@ sort_linter <- function() {
     rev_sort_lints <- xml_nodes_to_lints(
       rev_sort_calls,
       source_expression = source_expression,
-      lint_message = {
-        na_last <- xml_find_chr_(
-          rev_sort_calls,
-          "string(expr[2]/SYMBOL_SUB[text() = 'na.last']/following-sibling::expr[1]/NUM_CONST)"
-        )
-        ifelse(
-          na_last %in% c("TRUE", "FALSE", "NA"),
-          sprintf(
-            "Use sort(x, decreasing = TRUE, na.last = %s) instead of rev(sort(x, na.last = %s)).",
-            c(`TRUE` = "FALSE", `FALSE` = "TRUE", `NA` = "NA")[na_last],
-            na_last
-          ),
-          "Use sort(x, decreasing = TRUE) instead of rev(sort(x)). If present, `na.last` value needs to be flipped"
-        )
-      },
+      lint_message = get_rev_sort_message(rev_sort_calls),
       type = "warning"
     )
 

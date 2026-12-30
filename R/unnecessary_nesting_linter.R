@@ -272,6 +272,16 @@ unnecessary_nesting_linter <- function(
     preceding-sibling::ELSE and count(*) - count(COMMENT) - count(OP-LEFT-BRACE) - count(OP-RIGHT-BRACE) = 1
   ]]"
 
+  get_nested_if_message <- function(expr) {
+    corresponding_brace <- xml_find_first_(expr, corresponding_if_xpath)
+    corresponding_line <- xml_attr_(corresponding_brace, "line1")
+    corresponding_column <- xml_attr_(corresponding_brace, "col1")
+    paste0(
+      "Combine this `if` statement with the one found at line ",
+      corresponding_line, ", column ", corresponding_column, " to reduce nesting."
+    )
+  }
+
   Linter(linter_level = "expression", function(source_expression) {
     xml <- source_expression$xml_parsed_content
 
@@ -298,15 +308,7 @@ unnecessary_nesting_linter <- function(
     unnecessary_nested_if_lints <- xml_nodes_to_lints(
       unnecessary_nested_if_expr,
       source_expression = source_expression,
-      lint_message = {
-        corresponding_brace <- xml_find_first_(unnecessary_nested_if_expr, corresponding_if_xpath)
-        corresponding_line <- xml_attr_(corresponding_brace, "line1")
-        corresponding_column <- xml_attr_(corresponding_brace, "col1")
-        paste0(
-          "Combine this `if` statement with the one found at line ",
-          corresponding_line, ", column ", corresponding_column, " to reduce nesting."
-        )
-      },
+      lint_message = get_nested_if_message(unnecessary_nested_if_expr),
       type = "warning"
     )
 

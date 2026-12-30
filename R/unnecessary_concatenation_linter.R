@@ -106,18 +106,16 @@ unnecessary_concatenation_linter <- function(allow_single_expression = TRUE) { #
     is_unneeded <- num_args <= 1L
     c_calls <- c_calls[is_unneeded]
     num_args <- num_args[is_unneeded]
+    msg <- ifelse(num_args == 0L, msg_empty, msg_const)
+    if (!allow_single_expression) {
+      is_single_expression <- xml_find_lgl_(c_calls, path_to_non_constant)
+      msg[is_single_expression] <- msg_const_expr
+    }
 
     xml_nodes_to_lints(
       c_calls,
       source_expression = source_expression,
-      lint_message = {
-        msg <- ifelse(num_args == 0L, msg_empty, msg_const)
-        if (!allow_single_expression) {
-          is_single_expression <- xml_find_lgl_(c_calls, path_to_non_constant)
-          msg[is_single_expression] <- msg_const_expr
-        }
-        msg
-      }
+      lint_message = msg
     )
   })
 }

@@ -55,13 +55,12 @@ T_and_F_symbol_linter <- function() { # nolint: object_name.
     bad_assignment <- xml_find_all_(xml, assignment_xpath)
 
     make_lints <- function(expr, fmt) {
+      symbol <- xml_text(expr)
+      lint_message <- sprintf(fmt, replacement_map[symbol], symbol)
       xml_nodes_to_lints(
         xml = expr,
         source_expression = source_expression,
-        lint_message = {
-          symbol <- xml_text(expr)
-          sprintf(fmt, replacement_map[symbol], symbol)
-        },
+        lint_message = lint_message,
         type = "style",
         column_number_xpath = "number(./@col2 + 1)", # mark at end
         range_end_xpath = "number(./@col2 + 1)" # end after T/F for easy fixing

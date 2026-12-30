@@ -126,6 +126,16 @@ nzchar_linter <- function() {
     op
   }
 
+  get_comparison_message <- function(comparison_expr) {
+    comparison_op <- op_for_msg(comparison_expr, const = "STR_CONST")
+    paste0(
+      comparison_msg_map[comparison_op],
+      "Note that unlike nzchar(), ", comparison_op, " coerces to character, ",
+      "so you'll have to use as.character() if x is a factor. ",
+      keepna_note
+    )
+  }
+
   Linter(linter_level = "expression", function(source_expression) {
     xml <- source_expression$xml_parsed_content
 
@@ -133,15 +143,7 @@ nzchar_linter <- function() {
     comparison_lints <- xml_nodes_to_lints(
       comparison_expr,
       source_expression = source_expression,
-      lint_message = {
-        comparison_op <- op_for_msg(comparison_expr, const = "STR_CONST")
-        paste0(
-          comparison_msg_map[comparison_op],
-          "Note that unlike nzchar(), ", comparison_op, " coerces to character, ",
-          "so you'll have to use as.character() if x is a factor. ",
-          keepna_note
-        )
-      },
+      lint_message = get_comparison_message(comparison_expr),
       type = "warning"
     )
 

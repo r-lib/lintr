@@ -94,6 +94,19 @@ matrix_apply_linter <- function() {
   margin_xpath <- "expr[position() = 3]"
   fun_xpath <- "expr[position() = 4]"
 
+  get_apply_message <- function(bad_expr) {
+    bad_expr <- strip_comments_from_subtree(bad_expr)
+    variable <- xml_text(xml_find_all_(bad_expr, variable_xpath))
+    fun <- tools::toTitleCase(xml_text(xml_find_all_(bad_expr, fun_xpath)))
+    margin <- xml_find_all_(bad_expr, margin_xpath)
+    narm_val <- xml_find_chr_(
+      bad_expr,
+      "string(SYMBOL_SUB[text() = 'na.rm']/following-sibling::expr)"
+    )
+    recos <- Map(craft_colsums_rowsums_msg, variable, margin, fun, narm_val)
+    sprintf("Use %1$s rather than %2$s", recos, get_r_string(bad_expr))
+  }
+
   Linter(linter_level = "expression", function(source_expression) {
     xml_calls <- source_expression$xml_find_function_calls("apply")
     bad_expr <- xml_find_all_(xml_calls, xpath)
@@ -101,18 +114,7 @@ matrix_apply_linter <- function() {
     xml_nodes_to_lints(
       bad_expr,
       source_expression = source_expression,
-      lint_message = {
-        bad_expr_clean <- strip_comments_from_subtree(bad_expr)
-        variable <- xml_text(xml_find_all_(bad_expr_clean, variable_xpath))
-        fun <- tools::toTitleCase(xml_text(xml_find_all_(bad_expr_clean, fun_xpath)))
-        margin <- xml_find_all_(bad_expr_clean, margin_xpath)
-        narm_val <- xml_find_chr_(
-          bad_expr_clean,
-          "string(SYMBOL_SUB[text() = 'na.rm']/following-sibling::expr)"
-        )
-        recos <- Map(craft_colsums_rowsums_msg, variable, margin, fun, narm_val)
-        sprintf("Use %1$s rather than %2$s", recos, get_r_string(bad_expr_clean))
-      },
+      lint_message = get_apply_message(bad_expr),
       type = "warning"
     )
   })

@@ -177,21 +177,21 @@ fixed_regex_linter <- function(allow_unescaped = FALSE, check_file_listing = TRU
     pattern_strings <- pattern_strings[!is_word_boundary]
     is_stringr <- is_stringr[!is_word_boundary]
 
+    fixed_equivalent <- get_fixed_string(pattern_strings)
+    replacement_suggestion <- ifelse(
+      is_stringr,
+      sprintf("stringr::fixed(%s) as the pattern", fixed_equivalent),
+      sprintf("%s with fixed = TRUE", fixed_equivalent)
+    )
+    msg <- paste(
+      "Use", replacement_suggestion, "here. This regular expression is static, i.e.,",
+      "its matches can be expressed as a fixed substring expression, which is faster to compute."
+    )
+
     xml_nodes_to_lints(
       patterns,
       source_expression = source_expression,
-      lint_message = {
-        fixed_equivalent <- get_fixed_string(pattern_strings)
-        replacement_suggestion <- ifelse(
-          is_stringr,
-          sprintf("stringr::fixed(%s) as the pattern", fixed_equivalent),
-          sprintf("%s with fixed = TRUE", fixed_equivalent)
-        )
-        paste(
-          "Use", replacement_suggestion, "here. This regular expression is static, i.e.,",
-          "its matches can be expressed as a fixed substring expression, which is faster to compute."
-        )
-      },
+      lint_message = msg,
       type = "warning"
     )
   })
