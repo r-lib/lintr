@@ -94,8 +94,9 @@ names(empty_ns) <- character()
 class(empty_ns) <- "xml_namespace"
 
 # placeholder empty xml_nodeset objects to avoid xml2 S3 dispatch and allocation on empty inputs
-empty_nodeset <- structure(list(), class = "xml_nodeset")
-empty_named_nodeset <- structure(setNames(list(), character()), class = "xml_nodeset")
+empty_nodeset <- empty_named_nodeset <- list()
+class(empty_nodeset) <- class(empty_named_nodeset) <- "xml_nodeset"
+names(empty_named_nodeset) <- character()
 
 xml_find_all_ <- function(x, xpath, ns = empty_ns, ...) {
   if (length(x) == 0L) {
