@@ -6,24 +6,40 @@
 \usage{
 comment_linter(
   spacing_style = c("one_or_more", "one", "one_or_hanging"),
-  spacing_overrides = NULL
+  spacing_overrides = list(any = c("#+", "#-", "#|", "#<<", "#>"))
 )
 }
 \arguments{
 \item{spacing_style}{Spacing style after comment markers not listed in
-\code{spacing_overrides}. \code{"one_or_more"} (the default) requires at least one
-space, so that text inside a comment can be indented; \code{"one"} requires
-exactly one space; \code{"one_or_hanging"} requires exactly one space, except on
-a line continuing a comment with the same marker in the same column on the
-line above, as in a hanging indent.}
+\code{spacing_overrides}:
+\itemize{
+\item \code{"one_or_more"} (the default) requires at least one space, so that text
+inside a comment can be indented.
+\item \code{"one"} requires exactly one space.
+\item \code{"one_or_hanging"} requires exactly one space, except on a line continuing
+a hanging indent, where any number of spaces is allowed. A line continues
+a hanging indent if the line above has a comment with the same marker in
+the same column. The indentation can differ between lines.
+}
 
-\item{spacing_overrides}{Named list of character vectors assigning a spacing
-style to specific comment markers. Names are the style, one of
+A tab counts as a space for \code{"one_or_more"}, but not for \code{"one"}.}
+
+\item{spacing_overrides}{Optional named list of character vectors assigning a
+spacing style to specific comment markers. Names are the style, one of
 \code{"one_or_more"}, \code{"one"}, \code{"one_or_hanging"} or \code{"any"} (not linted), and
-values are the markers, e.g. \code{list(any = "#'")} to skip roxygen comments. A
-marker is one or more \verb{#}, optionally followed by one \verb{'} (roxygen) or \code{*}
-(plumber). It matches exactly, so \code{"#"} does not cover \code{"##"}. Each marker
-can appear only once.}
+values are the markers. Each marker can appear only once.
+
+The default skips the special comments used by \code{\link[knitr:spin]{knitr::spin()}} (\verb{#+} and
+\verb{#-}), Quarto chunk options (\verb{#|}), \code{{xaringan}} (\verb{#<<}) and printed output
+(\verb{#>}). Passing a list replaces the default, so include these markers to
+keep skipping them.
+
+A marker is one or more \verb{#}, optionally followed by other punctuation. If
+several markers match a comment, the longest is used. \code{"#"} does not cover
+\verb{##}, \verb{#'} (roxygen) or \verb{#*} (plumber), which are always separate markers.
+
+A shebang on the first line and R's \verb{#line} directives are never linted,
+even if \code{spacing_overrides} includes \code{"#!"}.}
 }
 \description{
 Check the spacing between the comment marker (\verb{#}, \verb{##}, \verb{#'}, ...) and the
@@ -31,10 +47,9 @@ comment text, which by default must be at least one space. The spacing can be
 set per marker.
 }
 \details{
-Comments consisting only of the marker (e.g. \verb{#} or \verb{####}) are not linted,
-nor are a shebang on the first line, R's \verb{#line} directives or the special
-comments used by \code{\link[knitr:spin]{knitr::spin()}}, Quarto chunk options, \code{{xaringan}} and
-printed output (\verb{#+}, \verb{#-}, \verb{#|}, \verb{#<<} and \verb{#>}).
+Comments without a letter or digit after the marker (e.g. \verb{#}, \verb{####} or
+\verb{#=====}) are not linted. Neither are a shebang (\verb{#!}) on the first line and
+R's \verb{#line} directives, since a space would stop them from working.
 }
 \examples{
 # will produce lints
