@@ -136,16 +136,18 @@ keyword_quote_linter <- function() {
     )
 
     extraction_expr <- extraction_expr[invalid_extraction_quoting]
-    extractor <- xml_find_chr_(extraction_expr, "string(preceding-sibling::*[not(self::COMMENT)][1])")
-    gen_extractor <- ifelse(extractor == "$", "[[", "slot()")
 
     extraction_lints <- xml_nodes_to_lints(
       extraction_expr,
       source_expression = source_expression,
-      lint_message = paste(
-        "Only quote targets of extraction with", extractor, "if necessary,", clarification,
-        "Use backticks to create non-syntactic names, or use", gen_extractor, "to extract by string."
-      ),
+      lint_message = {
+        extractor <- xml_find_chr_(extraction_expr, "string(preceding-sibling::*[not(self::COMMENT)][1])")
+        gen_extractor <- ifelse(extractor == "$", "[[", "slot()")
+        paste(
+          "Only quote targets of extraction with", extractor, "if necessary,", clarification,
+          "Use backticks to create non-syntactic names, or use", gen_extractor, "to extract by string."
+        )
+      },
       type = "warning"
     )
 

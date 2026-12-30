@@ -46,17 +46,18 @@ scalar_in_linter <- function(in_operators = NULL) {
     xml <- source_expression$xml_parsed_content
 
     bad_expr <- xml_find_all_(xml, xpath)
-    in_op <- xml_find_chr_(bad_expr, "string(SPECIAL)")
-    lint_msg <- paste0(
-      "Use comparison operators (e.g. ==, !=, etc.) to match length-1 scalars instead of ", in_op, ". ",
-      "Note that if x can be NA, x == 'arg' is NA whereas x ", in_op, " 'arg' is FALSE, ",
-      "so consider extra protection for the missing case in your code."
-    )
 
     xml_nodes_to_lints(
       bad_expr,
       source_expression = source_expression,
-      lint_message = lint_msg,
+      lint_message = {
+        in_op <- xml_find_chr_(bad_expr, "string(SPECIAL)")
+        paste0(
+          "Use comparison operators (e.g. ==, !=, etc.) to match length-1 scalars instead of ", in_op, ". ",
+          "Note that if x can be NA, x == 'arg' is NA whereas x ", in_op, " 'arg' is FALSE, ",
+          "so consider extra protection for the missing case in your code."
+        )
+      },
       type = "warning"
     )
   })

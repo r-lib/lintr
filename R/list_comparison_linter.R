@@ -46,17 +46,16 @@ list_comparison_linter <- function() {
     xml_calls <- source_expression$xml_find_function_calls(names(list_mapper_alternatives))
     bad_expr <- xml_find_all_(xml_calls, xpath)
 
-    list_mapper <- xp_call_name(bad_expr, depth = 2L)
-
-    vector_mapper <- list_mapper_alternatives[list_mapper]
-    # we are at `x ? y` in which the comparator ? comes 2nd
-    comparator <- xml_find_chr_(bad_expr, "string(*[2])")
-
-    lint_message <- sprintf(lint_message_fmt, list_mapper, comparator, vector_mapper)
     xml_nodes_to_lints(
       bad_expr,
       source_expression = source_expression,
-      lint_message = lint_message,
+      lint_message = {
+        list_mapper <- xp_call_name(bad_expr, depth = 2L)
+        vector_mapper <- list_mapper_alternatives[list_mapper]
+        # we are at `x ? y` in which the comparator ? comes 2nd
+        comparator <- xml_find_chr_(bad_expr, "string(*[2])")
+        sprintf(lint_message_fmt, list_mapper, comparator, vector_mapper)
+      },
       type = "warning"
     )
   })

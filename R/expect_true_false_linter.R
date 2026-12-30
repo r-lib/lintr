@@ -45,14 +45,16 @@ expect_true_false_linter <- function() {
     xml_calls <- source_expression$xml_find_function_calls(c("expect_equal", "expect_identical"))
     bad_expr <- xml_find_all_(xml_calls, xpath)
 
-    # NB: use expr/$node, not expr[$node], to exclude other things (especially ns:: parts of the call)
-    call_name <- xp_call_name(bad_expr, condition = "starts-with(text(), 'expect_')")
-    truth_value <- xml_find_chr_(bad_expr, "string(expr/NUM_CONST[text() = 'TRUE' or text() = 'FALSE'])")
-    lint_message <- sprintf(
-      "expect_%s(x) is better than %s(x, %s)",
-      tolower(truth_value), call_name, truth_value
+    xml_nodes_to_lints(
+      bad_expr,
+      source_expression,
+      lint_message = {
+        # NB: use expr/$node, not expr[$node], to exclude other things (especially ns:: parts of the call)
+        call_name <- xp_call_name(bad_expr, condition = "starts-with(text(), 'expect_')")
+        truth_value <- xml_find_chr_(bad_expr, "string(expr/NUM_CONST[text() = 'TRUE' or text() = 'FALSE'])")
+        sprintf("expect_%s(x) is better than %s(x, %s)", tolower(truth_value), call_name, truth_value)
+      },
+      type = "warning"
     )
-
-    xml_nodes_to_lints(bad_expr, source_expression, lint_message, type = "warning")
   })
 }

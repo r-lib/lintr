@@ -208,16 +208,18 @@ unnecessary_lambda_linter <- function(allow_comparison = FALSE) {
     default_fun_expr <- default_fun_expr[vapply(default_fun_expr, has_matching_formals, logical(1L))]
 
     # TODO(#2478): Give a specific recommendation in the message.
-    default_call_fun <- xml_find_chr_(default_fun_expr, fun_xpath)
-    default_symbol <- xml_find_chr_(default_fun_expr, symbol_xpath)
     default_fun_lints <- xml_nodes_to_lints(
       default_fun_expr,
       source_expression = source_expression,
-      lint_message = paste0(
-        "Pass ", default_symbol, " directly as a symbol to ", default_call_fun, "() ",
-        "instead of wrapping it in an unnecessary anonymous function. ",
-        "For example, prefer lapply(DF, sum) to lapply(DF, function(x) sum(x))."
-      ),
+      lint_message = {
+        default_call_fun <- xml_find_chr_(default_fun_expr, fun_xpath)
+        default_symbol <- xml_find_chr_(default_fun_expr, symbol_xpath)
+        paste0(
+          "Pass ", default_symbol, " directly as a symbol to ", default_call_fun, "() ",
+          "instead of wrapping it in an unnecessary anonymous function. ",
+          "For example, prefer lapply(DF, sum) to lapply(DF, function(x) sum(x))."
+        )
+      },
       type = "warning"
     )
 
@@ -226,25 +228,29 @@ unnecessary_lambda_linter <- function(allow_comparison = FALSE) {
       sapply_vapply_calls <- source_expression$xml_find_function_calls(c("sapply", "vapply"))
       inner_comparison_expr <- xml_find_all_(sapply_vapply_calls, inner_comparison_xpath)
 
-      mapper <- xml_find_chr_(inner_comparison_expr, "string(parent::expr/parent::expr/expr/SYMBOL_FUNCTION_CALL)")
-      fun_value <- ifelse(mapper == "sapply", "", ", FUN.VALUE = <intermediate>")
-      inner_fun <- xml_find_chr_(inner_comparison_expr, "string(expr/expr/SYMBOL_FUNCTION_CALL)")
-      comparator <- xml_find_chr_(inner_comparison_expr, "string(*[not(self::expr or self::COMMENT)])")
-      to_compare <- xml_find_chr_(
-        strip_comments_from_subtree(inner_comparison_expr),
-        "string(expr[not(expr/SYMBOL_FUNCTION_CALL)])"
-      )
-
       inner_comparison_lints <- xml_nodes_to_lints(
         inner_comparison_expr,
         source_expression = source_expression,
-        lint_message = sprintf(
-          paste(
-            "Compare to a constant after calling %1$s() to get the full benefits of vectorization.",
-            "Prefer %1$s(x, %3$s%2$s) %4$s %5$s over %1$s(x, function(xi) %3$s(xi) %4$s %5$s, logical(1L))."
-          ),
-          mapper, fun_value, inner_fun, comparator, to_compare
-        ),
+        lint_message = {
+          mapper <- xml_find_chr_(
+            inner_comparison_expr,
+            "string(parent::expr/parent::expr/expr/SYMBOL_FUNCTION_CALL)"
+          )
+          fun_value <- ifelse(mapper == "sapply", "", ", FUN.VALUE = <intermediate>")
+          inner_fun <- xml_find_chr_(inner_comparison_expr, "string(expr/expr/SYMBOL_FUNCTION_CALL)")
+          comparator <- xml_find_chr_(inner_comparison_expr, "string(*[not(self::expr or self::COMMENT)])")
+          to_compare <- xml_find_chr_(
+            strip_comments_from_subtree(inner_comparison_expr),
+            "string(expr[not(expr/SYMBOL_FUNCTION_CALL)])"
+          )
+          sprintf(
+            paste(
+              "Compare to a constant after calling %1$s() to get the full benefits of vectorization.",
+              "Prefer %1$s(x, %3$s%2$s) %4$s %5$s over %1$s(x, function(xi) %3$s(xi) %4$s %5$s, logical(1L))."
+            ),
+            mapper, fun_value, inner_fun, comparator, to_compare
+          )
+        },
         type = "warning"
       )
     }
@@ -252,16 +258,18 @@ unnecessary_lambda_linter <- function(allow_comparison = FALSE) {
     purrr_calls <- source_expression$xml_find_function_calls(purrr_mappers)
     purrr_fun_expr <- xml_find_all_(purrr_calls, purrr_fun_xpath)
 
-    purrr_call_fun <- xml_find_chr_(purrr_fun_expr, fun_xpath)
-    purrr_symbol <- xml_find_chr_(purrr_fun_expr, symbol_xpath)
     purrr_fun_lints <- xml_nodes_to_lints(
       purrr_fun_expr,
       source_expression = source_expression,
-      lint_message = paste0(
-        "Pass ", purrr_symbol, " directly as a symbol to ", purrr_call_fun, "() ",
-        "instead of wrapping it in an unnecessary anonymous function. ",
-        "For example, prefer purrr::map(DF, sum) to purrr::map(DF, ~sum(.x))."
-      ),
+      lint_message = {
+        purrr_call_fun <- xml_find_chr_(purrr_fun_expr, fun_xpath)
+        purrr_symbol <- xml_find_chr_(purrr_fun_expr, symbol_xpath)
+        paste0(
+          "Pass ", purrr_symbol, " directly as a symbol to ", purrr_call_fun, "() ",
+          "instead of wrapping it in an unnecessary anonymous function. ",
+          "For example, prefer purrr::map(DF, sum) to purrr::map(DF, ~sum(.x))."
+        )
+      },
       type = "warning"
     )
 

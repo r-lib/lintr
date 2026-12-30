@@ -57,22 +57,23 @@ ifelse_censor_linter <- function() {
     ifelse_calls <- strip_comments_from_subtree(ifelse_calls)
     bad_expr <- xml_find_all_(ifelse_calls, xpath)
 
-    matched_call <- xp_call_name(bad_expr)
-    operator <- xml_find_chr_(bad_expr, "string(expr[2]/*[2])")
-    match_first <- xml_find_lgl_(bad_expr, match_first_xpath)
-    optimizer <- ifelse((operator %in% c("<", "<=")) == match_first, "pmin", "pmax")
-    first_var <- rep_len("x", length(match_first))
-    second_var <- rep_len("y", length(match_first))
-    first_var[!match_first] <- "y"
-    second_var[!match_first] <- "x"
-
     xml_nodes_to_lints(
       bad_expr,
       source_expression = source_expression,
-      lint_message = sprintf(
-        "%s(x, y) is preferable to %s(x %s y, %s, %s).",
-        optimizer, matched_call, operator, first_var, second_var
-      ),
+      lint_message = {
+        matched_call <- xp_call_name(bad_expr)
+        operator <- xml_find_chr_(bad_expr, "string(expr[2]/*[2])")
+        match_first <- xml_find_lgl_(bad_expr, match_first_xpath)
+        optimizer <- ifelse((operator %in% c("<", "<=")) == match_first, "pmin", "pmax")
+        first_var <- rep_len("x", length(match_first))
+        second_var <- rep_len("y", length(match_first))
+        first_var[!match_first] <- "y"
+        second_var[!match_first] <- "x"
+        sprintf(
+          "%s(x, y) is preferable to %s(x %s y, %s, %s).",
+          optimizer, matched_call, operator, first_var, second_var
+        )
+      },
       type = "warning"
     )
   })

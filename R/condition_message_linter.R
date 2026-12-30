@@ -60,13 +60,19 @@ condition_message_linter <- function() {
     sep_value <- get_r_string(bad_expr, xpath = "./expr/SYMBOL_SUB[text() = 'sep']/following-sibling::expr/STR_CONST")
 
     bad_expr <- bad_expr[is.na(sep_value) | sep_value %in% c("", " ")]
-    outer_call <- xp_call_name(bad_expr)
-    inner_call <- xp_call_name(bad_expr, depth = 2L)
-    lint_message <- paste(
-      "Don't use", inner_call, "to build", outer_call, "strings.",
-      "Instead use the fact that these functions build condition message strings from their input",
-      '(using "" as a separator). For translatable strings, prefer using gettextf().'
+    xml_nodes_to_lints(
+      bad_expr,
+      source_expression = source_expression,
+      lint_message = {
+        outer_call <- xp_call_name(bad_expr)
+        inner_call <- xp_call_name(bad_expr, depth = 2L)
+        paste(
+          "Don't use", inner_call, "to build", outer_call, "strings.",
+          "Instead use the fact that these functions build condition message strings from their input",
+          '(using "" as a separator). For translatable strings, prefer using gettextf().'
+        )
+      },
+      type = "warning"
     )
-    xml_nodes_to_lints(bad_expr, source_expression = source_expression, lint_message = lint_message, type = "warning")
   })
 }

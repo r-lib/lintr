@@ -83,14 +83,17 @@ inner_combine_linter <- function() {
       strip_comments_from_subtree()
     bad_expr <- bad_expr[vapply(bad_expr, has_matching_args, logical(1L))]
 
-    matched_call <- xp_call_name(bad_expr, depth = 2L)
-    lint_message <- paste(
-      "Combine inputs to vectorized functions first to take full advantage of vectorization, e.g.,",
-      sprintf(
-        "%1$s(c(x, y)) only runs the more expensive %1$s() once as compared to c(%1$s(x), %1$s(y)).",
-        matched_call
-      )
+    xml_nodes_to_lints(
+      bad_expr,
+      source_expression = source_expression,
+      lint_message = paste(
+        "Combine inputs to vectorized functions first to take full advantage of vectorization, e.g.,",
+        sprintf(
+          "%1$s(c(x, y)) only runs the more expensive %1$s() once as compared to c(%1$s(x), %1$s(y)).",
+          xp_call_name(bad_expr, depth = 2L)
+        )
+      ),
+      type = "warning"
     )
-    xml_nodes_to_lints(bad_expr, source_expression = source_expression, lint_message, type = "warning")
   })
 }

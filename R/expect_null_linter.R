@@ -57,16 +57,17 @@ expect_null_linter <- function() {
       xml_find_all_(expect_true_calls, expect_true_xpath)
     )
 
-    matched_function <- xp_call_name(bad_expr)
-    msg <- ifelse(
-      matched_function %in% c("expect_equal", "expect_identical"),
-      sprintf("expect_null(x) is better than %s(x, NULL)", matched_function),
-      "expect_null(x) is better than expect_true(is.null(x))"
-    )
     xml_nodes_to_lints(
       bad_expr,
       source_expression,
-      lint_message = msg,
+      lint_message = {
+        matched_function <- xp_call_name(bad_expr)
+        ifelse(
+          matched_function %in% c("expect_equal", "expect_identical"),
+          sprintf("expect_null(x) is better than %s(x, NULL)", matched_function),
+          "expect_null(x) is better than expect_true(is.null(x))"
+        )
+      },
       type = "warning"
     )
   })

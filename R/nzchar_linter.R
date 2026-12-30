@@ -130,26 +130,27 @@ nzchar_linter <- function() {
     xml <- source_expression$xml_parsed_content
 
     comparison_expr <- xml_find_all_(xml, comparison_xpath)
-    comparison_op <- op_for_msg(comparison_expr, const = "STR_CONST")
     comparison_lints <- xml_nodes_to_lints(
       comparison_expr,
       source_expression = source_expression,
-      lint_message = paste0(
-        comparison_msg_map[comparison_op],
-        "Note that unlike nzchar(), ", comparison_op, " coerces to character, ",
-        "so you'll have to use as.character() if x is a factor. ",
-        keepna_note
-      ),
+      lint_message = {
+        comparison_op <- op_for_msg(comparison_expr, const = "STR_CONST")
+        paste0(
+          comparison_msg_map[comparison_op],
+          "Note that unlike nzchar(), ", comparison_op, " coerces to character, ",
+          "so you'll have to use as.character() if x is a factor. ",
+          keepna_note
+        )
+      },
       type = "warning"
     )
 
     xml_calls <- source_expression$xml_find_function_calls("nchar")
     nchar_expr <- xml_find_all_(xml_calls, nchar_xpath)
-    nchar_op <- op_for_msg(nchar_expr, const = "NUM_CONST")
     nchar_lints <- xml_nodes_to_lints(
       nchar_expr,
       source_expression = source_expression,
-      lint_message = paste0(nchar_msg_map[nchar_op], keepna_note),
+      lint_message = paste0(nchar_msg_map[op_for_msg(nchar_expr, const = "NUM_CONST")], keepna_note),
       type = "warning"
     )
 

@@ -100,16 +100,15 @@ object_overwrite_linter <- function(
     assigned_exprs <- xml_find_all_(xml, xpath_assignments)
     assigned_symbols <- get_r_string(assigned_exprs, "SYMBOL|STR_CONST")
     is_bad <- assigned_symbols %in% pkg_exports$name
-    source_pkg <- pkg_exports$package[match(assigned_symbols[is_bad], pkg_exports$name)]
-    lint_message <- sprintf(
-      "'%s' is an exported object from package '%s'. Avoid re-using such symbols.",
-      assigned_symbols[is_bad], source_pkg
-    )
 
     xml_nodes_to_lints(
       assigned_exprs[is_bad],
       source_expression = source_expression,
-      lint_message = lint_message,
+      lint_message = {
+        bad_symbols <- assigned_symbols[is_bad]
+        source_pkg <- pkg_exports$package[match(bad_symbols, pkg_exports$name)]
+        sprintf("'%s' is an exported object from package '%s'. Avoid re-using such symbols.", bad_symbols, source_pkg)
+      },
       type = "warning"
     )
   })

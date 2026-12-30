@@ -59,17 +59,22 @@ yoda_test_linter <- function() {
       xpath
     )
 
-    matched_call <- xp_call_name(bad_expr)
-    is_placeholder <- xml_find_lgl_(bad_expr, second_const_xpath)
-    lint_message <- ifelse(
-      is_placeholder,
-      sprintf("Avoid storing placeholder tests like %s(1, 1)", matched_call),
-      paste(
-        "Compare objects in tests in the order 'actual', 'expected', not the reverse.",
-        sprintf("For example, do %1$s(foo(x), 2L) instead of %1$s(2L, foo(x)).", matched_call)
-      )
+    xml_nodes_to_lints(
+      bad_expr,
+      source_expression,
+      lint_message = {
+        matched_call <- xp_call_name(bad_expr)
+        is_placeholder <- xml_find_lgl_(bad_expr, second_const_xpath)
+        ifelse(
+          is_placeholder,
+          sprintf("Avoid storing placeholder tests like %s(1, 1)", matched_call),
+          paste(
+            "Compare objects in tests in the order 'actual', 'expected', not the reverse.",
+            sprintf("For example, do %1$s(foo(x), 2L) instead of %1$s(2L, foo(x)).", matched_call)
+          )
+        )
+      },
+      type = "warning"
     )
-
-    xml_nodes_to_lints(bad_expr, source_expression, lint_message, type = "warning")
   })
 }

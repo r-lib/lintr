@@ -119,22 +119,25 @@ undesirable_operator_linter <- function(op = default_undesirable_operators,
     infix_expr <- xml_find_all_(xml, infix_xpath)
 
     all_expr <- infix_expr
-    operator <- xml_text(infix_expr)
     if (call_is_undesirable) {
       op_calls <- source_expression$xml_find_function_calls(names(op), keep_names = TRUE)
       all_expr <- combine_nodesets(all_expr, op_calls)
-      operator <- c(operator, names(op_calls))
     }
-
-    lint_message <- sprintf("Avoid undesirable operator `%s`.", operator)
-    alternative <- op[operator]
-    has_alternative <- !is.na(alternative)
-    lint_message[has_alternative] <- paste(lint_message[has_alternative], alternative[has_alternative])
 
     xml_nodes_to_lints(
       all_expr,
       source_expression,
-      lint_message,
+      lint_message = {
+        operator <- xml_text(infix_expr)
+        if (call_is_undesirable) {
+          operator <- c(operator, names(op_calls))
+        }
+        lint_message <- sprintf("Avoid undesirable operator `%s`.", operator)
+        alternative <- op[operator]
+        has_alternative <- !is.na(alternative)
+        lint_message[has_alternative] <- paste(lint_message[has_alternative], alternative[has_alternative])
+        lint_message
+      },
       type = "warning"
     )
   })

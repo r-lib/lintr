@@ -53,13 +53,18 @@ outer_negation_linter <- function() {
     xml_calls <- source_expression$xml_find_function_calls(c("any", "all"))
     bad_expr <- xml_find_all_(xml_calls, xpath)
 
-    matched_call <- xp_call_name(bad_expr)
-    inverse_call <- ifelse(matched_call == "any", "all", "any")
-    lint_message <- paste(
-      sprintf("!%s(x) is better than %s(!x).", inverse_call, matched_call),
-      "The former applies negation only once after aggregation instead of many times for each element of x."
+    xml_nodes_to_lints(
+      bad_expr,
+      source_expression,
+      lint_message = {
+        matched_call <- xp_call_name(bad_expr)
+        inverse_call <- ifelse(matched_call == "any", "all", "any")
+        paste(
+          sprintf("!%s(x) is better than %s(!x).", inverse_call, matched_call),
+          "The former applies negation only once after aggregation instead of many times for each element of x."
+        )
+      },
+      type = "warning"
     )
-
-    xml_nodes_to_lints(bad_expr, source_expression, lint_message, type = "warning")
   })
 }

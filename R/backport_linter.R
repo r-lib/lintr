@@ -76,20 +76,19 @@ backport_linter <- function(r_version = getRversion(), except = character()) {
       used_symbols[keep_symbols],
       used_specials[keep_specials]
     )
-    all_names <- c(names(used_calls), symbol_names[keep_symbols], special_names[keep_specials])
-
-    bad_versions <- unname(backport_index[all_names])
-
-    lint_message <- sprintf(
-      "%s (R %s) is not always available for requested dependency (R >= %s).",
-      all_names,
-      bad_versions,
-      r_version
-    )
     xml_nodes_to_lints(
       all_names_nodes,
       source_expression = source_expression,
-      lint_message = lint_message,
+      lint_message = {
+        all_names <- c(names(used_calls), symbol_names[keep_symbols], special_names[keep_specials])
+        bad_versions <- unname(backport_index[all_names])
+        sprintf(
+          "%s (R %s) is not always available for requested dependency (R >= %s).",
+          all_names,
+          bad_versions,
+          r_version
+        )
+      },
       type = "warning"
     )
   })
