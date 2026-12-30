@@ -151,10 +151,10 @@ lint(text = "a = 123")
 f <- tempfile()
 writeLines("a=1", f)
 lint(f)
-#> /tmp/Rtmp5SoCQS/file1892613e8cb3:1:2: style: [assignment_linter] Use <- for assignment, not =.
+#> /tmp/RtmpslE9gQ/file1958144bb62f:1:2: style: [assignment_linter] Use <- for assignment, not =.
 #> a=1
 #>  ^
-#> /tmp/Rtmp5SoCQS/file1892613e8cb3:1:2: style: [infix_spaces_linter] Put spaces around all infix operators.
+#> /tmp/RtmpslE9gQ/file1958144bb62f:1:2: style: [infix_spaces_linter] Put spaces around all infix operators.
 #> a=1
 #>  ^
 unlink(f)
