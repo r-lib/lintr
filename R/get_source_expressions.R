@@ -689,6 +689,7 @@ fix_line_directives <- function(pc) {
     return(pc)
   }
   pc <- fix_line_directive_parents(pc)
+  attr(pc, "line_directives") <- pc$line1[is_directive]
   pc$token[is_directive] <- "COMMENT"
   pc
 }
