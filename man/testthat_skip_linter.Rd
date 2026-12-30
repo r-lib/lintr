@@ -61,6 +61,11 @@ lint(
   linters = testthat_skip_linter()
 )
 
+lint(
+  text = 'skip_if(.Platform$OS.type == "windows")',
+  linters = testthat_skip_linter()
+)
+
 # okay
 lint(
   text = 'test_that("my test", { skip_if_not(cond); expect_true(TRUE) })',
@@ -89,6 +94,11 @@ lint(
 
 lint(
   text = 'skip_if_not_installed("pkg")',
+  linters = testthat_skip_linter()
+)
+
+lint(
+  text = 'skip_on_os("windows")',
   linters = testthat_skip_linter()
 )
 

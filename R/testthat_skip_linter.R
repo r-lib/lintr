@@ -50,6 +50,11 @@
 #'   linters = testthat_skip_linter()
 #' )
 #'
+#' lint(
+#'   text = 'skip_if(.Platform$OS.type == "windows")',
+#'   linters = testthat_skip_linter()
+#' )
+#'
 #' # okay
 #' lint(
 #'   text = 'test_that("my test", { skip_if_not(cond); expect_true(TRUE) })',
@@ -78,6 +83,11 @@
 #'
 #' lint(
 #'   text = 'skip_if_not_installed("pkg")',
+#'   linters = testthat_skip_linter()
+#' )
+#'
+#' lint(
+#'   text = 'skip_on_os("windows")',
 #'   linters = testthat_skip_linter()
 #' )
 #'
@@ -237,7 +247,8 @@ testthat_skip_linter <- function() {
     )
   ")
 
-  platform_os <- "OP-DOLLAR and expr[1][SYMBOL[text() = '.Platform']] and SYMBOL[text() = 'OS.type']"
+  platform_os <- "OP-DOLLAR and expr[1][not(OP-DOLLAR) and SYMBOL[text() = '.Platform']] and SYMBOL[text() = 'OS.type']"
+  is_platform_xpath <- glue("boolean(expr[{platform_os}])")
   sys_info_sub <- "
     (LBB or OP-LEFT-BRACKET)
     and expr[1][expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'Sys.info']]]
@@ -319,7 +330,7 @@ testthat_skip_linter <- function() {
       (!skips_when_true & xml_find_lgl_(cond_nodes, os_skip_false_xpath))
     if (any(is_os_cand)) {
       os_nodes <- cond_nodes[is_os_cand]
-      is_platform <- xml_find_lgl_(os_nodes, glue("boolean(expr[{platform_os}])"))
+      is_platform <- xml_find_lgl_(os_nodes, is_platform_xpath)
       sys_key <- get_r_string(os_nodes, "expr/descendant-or-self::expr[LBB or OP-LEFT-BRACKET]/expr[2]/STR_CONST")
       vals_ok <- vapply(
         seq_along(os_nodes),

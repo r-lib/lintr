@@ -233,7 +233,6 @@ test_that("testthat_skip_linter recommends skip_unless_r() and skip_if_not_insta
   r_ver_msg <- rex::rex("Use skip_unless_r() instead of checking the R version.")
   base_pkg_msg <- rex::rex("Use skip_unless_r() instead of skip_if_not_installed() on a base R package.")
   pkg_msg <- rex::rex("Use skip_if_not_installed() instead of checking package availability or version.")
-  os_msg <- rex::rex("Use skip_on_os() instead of checking the operating system.")
 
   # Dedicated skip_unless_r() helper
   expect_lint("skip_if(getRversion() < '4.1.0')", r_ver_msg, linter)
@@ -276,11 +275,16 @@ test_that("testthat_skip_linter recommends skip_unless_r() and skip_if_not_insta
   )
   expect_lint("skip_if(!requireNamespace('pkg', quietly = TRUE) || packageVersion('pkg') < '1.2.0')", pkg_msg, linter)
   expect_lint("skip_if(packageVersion('pkg') < '1.2.0' || !requireNamespace('pkg', quietly = TRUE))", pkg_msg, linter)
+})
 
-  # Dedicated skip_on_os() helper (Sys.info() variants)
+test_that("testthat_skip_linter recommends skip_on_os()", {
+  linter <- testthat_skip_linter()
+  os_msg <- rex::rex("Use skip_on_os() instead of checking the operating system.")
+
   expect_lint("skip_if(Sys.info()[['sysname']] == 'Darwin')", os_msg, linter)
   expect_lint("skip_if('Darwin' == Sys.info()[['sysname']])", os_msg, linter)
   expect_lint("skip_if_not(Sys.info()[['sysname']] != 'Linux')", os_msg, linter)
+  expect_lint("skip_if(!(Sys.info()[['sysname']] != 'Linux'))", os_msg, linter)
   expect_lint("skip_if(tolower(Sys.info()['sysname']) %in% c('windows', 'darwin'))", os_msg, linter)
   expect_lint('skip_if(Sys.info()[[R"(sysname)"]] == R"(Darwin)")', os_msg, linter)
 })
@@ -297,6 +301,7 @@ test_that("testthat_skip_linter handles .Platform$OS.type", { # nofuzz: dollar_a
   expect_no_lint("skip_if(.Platform$OS.type == 'unix')", linter)
   expect_no_lint("skip_if(.Platform$OS.type != 'windows')", linter)
   expect_no_lint("skip_if_not(.Platform$OS.type == 'windows')", linter)
+  expect_no_lint("skip_if(obj$.Platform$OS.type == 'windows')", linter)
 
   expect_lint("skip_if(.Platform$OS.type == 'windows')", os_msg, linter)
   expect_lint("skip_if('windows' == .Platform$OS.type)", os_msg, linter)
@@ -328,13 +333,15 @@ test_that("lints vectorize", {
       skip_if(getRversion() < '4.2.0')
       skip_if_not(requireNamespace('pkg', quietly = TRUE))
       skip_if_not_installed('base', '4.0.0')
+      skip_if(Sys.info()[['sysname']] == 'Darwin')
     }"),
     list(
       list(rex::rex("Use skip_if()"), line_number = 2L, column_number = 3L, ranges = list(c(3L, 21L))),
       list(rex::rex("Use skip_if_not(x)"), line_number = 3L, column_number = 3L, ranges = list(c(3L, 17L))),
       list(rex::rex("Use skip_unless_r()"), line_number = 4L, column_number = 3L, ranges = list(c(3L, 34L))),
       list(rex::rex("Use skip_if_not_installed()"), line_number = 5L, column_number = 3L, ranges = list(c(3L, 54L))),
-      list(rex::rex("Use skip_unless_r()"), line_number = 6L, column_number = 3L, ranges = list(c(3L, 40L)))
+      list(rex::rex("Use skip_unless_r()"), line_number = 6L, column_number = 3L, ranges = list(c(3L, 40L))),
+      list(rex::rex("Use skip_on_os()"), line_number = 7L, column_number = 3L, ranges = list(c(3L, 46L)))
     ),
     testthat_skip_linter()
   )
