@@ -53,7 +53,4 @@ The location XPaths, \code{column_number_xpath}, \code{range_start_xpath} and \c
 Note that the location line number cannot be changed and lints spanning multiple lines will ignore \code{range_end_xpath}.
 \code{column_number_xpath} and \code{range_start_xpath} are assumed to always refer to locations on the starting line of the
 \code{xml} node.
-
-\code{lint_message} is evaluated lazily (only when \code{length(xml) > 0L}), so dynamic message expressions
-or functions can be passed directly without manual empty-nodeset guards.
 }

@@ -10,9 +10,6 @@
 #' `column_number_xpath` and `range_start_xpath` are assumed to always refer to locations on the starting line of the
 #' `xml` node.
 #'
-#' `lint_message` is evaluated lazily (only when `length(xml) > 0L`), so dynamic message expressions
-#' or functions can be passed directly without manual empty-nodeset guards.
-#'
 #' @inheritParams lint-s3
 #' @param xml An `xml_node` object (to generate one `Lint`) or an
 #'   `xml_nodeset` object (to generate several `Lint`s), e.g. as returned by
