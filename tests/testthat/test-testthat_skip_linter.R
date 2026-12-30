@@ -9,8 +9,9 @@ test_that("testthat_skip_linter skips allowed usages", {
   expect_no_lint("skip_if(!!x)", linter)
   expect_no_lint("skip_if_not(!!x)", linter)
 
-  # Missing condition= argument should not jump to subsequent kwargs
+  # Missing condition= or empty first positional argument should not jump to subsequent args
   expect_no_lint("skip_if(condition = , message = !x)", linter)
+  expect_no_lint("skip_if(, !msg)", linter)
 
   # Early return inside helper functions or local() inside test_that() is fine
   expect_no_lint(
@@ -26,15 +27,15 @@ test_that("testthat_skip_linter skips allowed usages", {
     linter
   )
   expect_no_lint(
-    trim_some("
+    trim_some(R"(
       test_that('lambda return is allowed', {
-        res <- lapply(xs, \\(x) {
+        res <- lapply(xs, \(x) {
           if (is.na(x)) return(0)
           x
         })
         expect_length(res, 2L)
       })
-    "),
+    )"),
     linter
   )
   expect_no_lint(
@@ -47,18 +48,14 @@ test_that("testthat_skip_linter skips allowed usages", {
     linter
   )
   expect_no_lint(
-    trim_some("
-      test_that('multi-stmt brace with = assignment and else-if return are allowed', {
-        if (cond) { x = cleanup(); return() }
-        if (a) do_a() else if (b) return()
-        expect_true(TRUE)
-      })
-    "),
+    "test_that('multi-stmt brace with = assignment is allowed', { if (cond) { x = cleanup(); return() } })",
     linter
   )
+  expect_no_lint("test_that('else-if return is allowed', { if (a) do_a() else if (b) return() })", linter)
 
   # Defining a helper inside if(), or else-if wrapping test_that()
   expect_no_lint("if (cond) { f <- function() test_that('x', expect_true(TRUE)) }", linter)
+  expect_no_lint("if (cond) function() test_that('x', expect_true(TRUE))", linter)
   expect_no_lint("if (a) do_a() else if (b) test_that('x', expect_true(TRUE))", linter)
 
   # Multi-statement blocks (including `=`), else/else-if branches, and braced conditions
@@ -151,12 +148,30 @@ test_that("testthat_skip_linter blocks wrapping test_that() in if () and early r
     ),
     linter
   )
+
+  # Nested helper scope boundaries and trailing semicolons inside single-statement braces
+  expect_lint(
+    "if (a) { f <- function() { if (b) test_that('x', expect_true(TRUE)) } }",
+    rex::rex("Use skip_if() or skip_if_not() instead of wrapping test_that() in an if () block."),
+    linter
+  )
+  expect_lint(
+    "test_that('outer', { f <- function() { test_that('inner', { if (cond) return() }) } })",
+    rex::rex("Use skip_if() or skip_if_not() instead of returning early with if (...) return() inside test_that()."),
+    linter
+  )
+  expect_lint(
+    "test_that('a', { if (cond) { return(); }; expect_true(TRUE) })",
+    rex::rex("Use skip_if() or skip_if_not() instead of returning early with if (...) return() inside test_that()."),
+    linter
+  )
 })
 
 test_that("testthat_skip_linter blocks if (...) skip(...) and negated skip_if(!x) / skip_if_not(!x)", {
   linter <- testthat_skip_linter()
 
   expect_lint("if (is_broken) skip('broken')", rex::rex("Use skip_if() instead of if (...) skip()."), linter)
+  expect_lint("if (is_broken) { skip('broken'); }", rex::rex("Use skip_if() instead of if (...) skip()."), linter)
   expect_lint(
     "if (!is_ready) { skip('not ready') }",
     rex::rex("Use skip_if_not() instead of if (!...) skip()."),

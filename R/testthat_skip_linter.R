@@ -59,24 +59,31 @@
 #' @export
 testthat_skip_linter <- function() {
   not_kwarg_cond <- "not(preceding-sibling::*[not(self::COMMENT)][1][self::EQ_SUB])"
-  # Count all non-brace/comment/semicolon children so `=` assignments (`expr_or_assign_or_help`) are included
+  no_empty_pos_before <- "
+    not(preceding-sibling::OP-COMMA[
+      preceding-sibling::*[not(self::COMMENT)][1][self::OP-LEFT-PAREN or self::OP-COMMA]
+    ])
+  "
+  # Count all non-brace/comment/semicolon children (including inside <exprlist> for trailing `;`)
+  #   so `=` assignments (`expr_or_assign_or_help`) are included
   single_stmt_brace <- "
     OP-LEFT-BRACE
-    and count(*[not(self::OP-LEFT-BRACE or self::OP-RIGHT-BRACE or self::COMMENT or self::OP-SEMICOLON)]) = 1
+    and count(*[not(
+      self::OP-LEFT-BRACE or self::OP-RIGHT-BRACE or self::COMMENT or self::OP-SEMICOLON or self::exprlist
+    )]) + count(exprlist/*[not(self::COMMENT or self::OP-SEMICOLON)]) = 1
   "
 
   if_test_that_xpath <- "
-  //IF[
-    not(following-sibling::ELSE)
-    and not(parent::expr/preceding-sibling::ELSE)
+  parent::expr[
+    not(expr[1]/OP-DOLLAR)
     and not(ancestor::expr[expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'test_that']]])
-    and following-sibling::expr[2]//SYMBOL_FUNCTION_CALL[
-      text() = 'test_that'
-      and not(parent::expr/OP-DOLLAR)
-      and not(ancestor::expr[(FUNCTION or OP-LAMBDA) and ancestor::expr[IF]])
-    ]
   ]
-    /parent::expr
+    /ancestor-or-self::expr[
+      (parent::expr[IF] and preceding-sibling::OP-RIGHT-PAREN)
+      or FUNCTION
+      or OP-LAMBDA
+    ][1][not(FUNCTION or OP-LAMBDA)]
+    /parent::expr[IF and not(ELSE) and not(preceding-sibling::ELSE)]
   "
 
   is_return_call <- "expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'return']]"
@@ -85,17 +92,14 @@ testthat_skip_linter <- function() {
     //IF[
       not(following-sibling::ELSE)
       and not(parent::expr/preceding-sibling::ELSE)
-      and not(ancestor::expr[
-        (
-          FUNCTION
-          or OP-LAMBDA
-          or expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'local']]
-        )
-        and ancestor::expr[expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'test_that']]]
-      ])
+      and ancestor::expr[
+        FUNCTION
+        or OP-LAMBDA
+        or expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'local' or text() = 'test_that']]
+      ][1][expr[1][SYMBOL_FUNCTION_CALL[text() = 'test_that']]]
       and following-sibling::expr[2][
         {is_return_call}
-        or ({single_stmt_brace} and expr[1][{is_return_call}])
+        or ({single_stmt_brace} and (expr[1] | exprlist/expr[1])[{is_return_call}])
       ]
     ]
     /parent::expr
@@ -108,12 +112,17 @@ testthat_skip_linter <- function() {
   if_skip_xpath <- glue("
   parent::expr[not(expr[1]/OP-DOLLAR) and {valid_if_parent}]/parent::expr
   | parent::expr[not(expr[1]/OP-DOLLAR)]/parent::expr[{single_stmt_brace} and {valid_if_parent}]/parent::expr
+  | parent::expr[not(expr[1]/OP-DOLLAR)]
+      /parent::exprlist
+      /parent::expr[{single_stmt_brace} and {valid_if_parent}]
+      /parent::expr
   ")
 
   single_outer_neg <- "
     *[not(self::COMMENT)][1][self::OP-EXCLAMATION]
     and not(expr[1][*[not(self::COMMENT)][1][self::OP-EXCLAMATION]])
   "
+  if_skip_neg_xpath <- glue("boolean(expr[1][{single_outer_neg}])")
   negated_skip_if_xpath <- glue("
   parent::expr[
     not(expr[1]/OP-DOLLAR)
@@ -123,6 +132,7 @@ testthat_skip_linter <- function() {
         or (
           not(parent::expr/SYMBOL_SUB[text() = 'condition'])
           and {not_kwarg_cond}
+          and {no_empty_pos_before}
           and count(preceding-sibling::expr[{not_kwarg_cond}]) = 1
         )
       )
@@ -132,35 +142,30 @@ testthat_skip_linter <- function() {
   ")
 
   Linter(linter_level = "expression", function(source_expression) {
-    xml <- source_expression$xml_parsed_content
     test_that_calls <- source_expression$xml_find_function_calls("test_that")
     skip_calls <- source_expression$xml_find_function_calls("skip")
     skip_if_calls <- source_expression$xml_find_function_calls(c("skip_if", "skip_if_not"))
 
-    if_test_that_lints <- list()
-    if_return_lints <- list()
-    if (length(test_that_calls) > 0L) {
-      if_test_that_lints <- xml_nodes_to_lints(
-        xml_find_all_(xml, if_test_that_xpath),
-        source_expression,
-        lint_message = "Use skip_if() or skip_if_not() instead of wrapping test_that() in an if () block.",
-        type = "warning"
-      )
-      if_return_lints <- xml_nodes_to_lints(
-        xml_find_all_(test_that_calls, if_return_xpath),
-        source_expression,
-        # nolint next: line_length_linter.
-        lint_message = "Use skip_if() or skip_if_not() instead of returning early with if (...) return() inside test_that().",
-        type = "warning"
-      )
-    }
+    if_test_that_lints <- xml_nodes_to_lints(
+      xml_find_all_(test_that_calls, if_test_that_xpath),
+      source_expression,
+      lint_message = "Use skip_if() or skip_if_not() instead of wrapping test_that() in an if () block.",
+      type = "warning"
+    )
+    if_return_lints <- xml_nodes_to_lints(
+      xml_find_all_(test_that_calls, if_return_xpath),
+      source_expression,
+      # nolint next: line_length_linter.
+      lint_message = "Use skip_if() or skip_if_not() instead of returning early with if (...) return() inside test_that().",
+      type = "warning"
+    )
 
     if_skip_expr <- xml_find_all_(skip_calls, if_skip_xpath)
     if_skip_lints <- xml_nodes_to_lints(
       if_skip_expr,
       source_expression,
       lint_message = ifelse(
-        xml_find_lgl_(if_skip_expr, glue("boolean(expr[1][{single_outer_neg}])")),
+        xml_find_lgl_(if_skip_expr, if_skip_neg_xpath),
         "Use skip_if_not() instead of if (!...) skip().",
         "Use skip_if() instead of if (...) skip()."
       ),
