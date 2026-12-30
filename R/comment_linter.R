@@ -5,9 +5,9 @@
 #' set per marker.
 #'
 #' Comments consisting only of the marker (e.g. `#` or `####`) are not linted,
-#' nor are a shebang on the first line or the special comments used by
-#' [knitr::spin()], Quarto chunk options, `{xaringan}` and printed output (`#+`,
-#' `#-`, `#|`, `#<<` and `#>`).
+#' nor are a shebang on the first line, R's `#line` directives or the special
+#' comments used by [knitr::spin()], Quarto chunk options, `{xaringan}` and
+#' printed output (`#+`, `#-`, `#|`, `#<<` and `#>`).
 #'
 #' @param spacing_style Spacing style after comment markers not listed in
 #'   `spacing_overrides`. `"one_or_more"` (the default) requires at least one
@@ -150,7 +150,9 @@ comment_linter <- function(spacing_style = c("one_or_more", "one", "one_or_hangi
     col1 <- as.integer(xml_attr_(comment_expr, "col1"))
 
     is_shebang <- startsWith(comment_text, "#!") & line1 == 1L & col1 == 1L
-    is_special <- is_shebang | grepl("^#([-+|>]|<<)", comment_text)
+    # R's parser only reads these at the start of a line
+    is_line_directive <- grepl("^#line[ \t]*[0-9]", comment_text) & col1 == 1L
+    is_special <- is_shebang | is_line_directive | grepl("^#([-+|>]|<<)", comment_text)
     comment_parts <- re_matches(comment_text, comment_regex)
     marker <- comment_parts$marker
     n_spaces <- nchar(comment_parts$spaces)

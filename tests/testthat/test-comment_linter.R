@@ -43,6 +43,8 @@ test_that("comment_linter skips special comments", {
   # xaringan highlighting and printed output
   expect_no_lint("x <- 1 #<<", linter)
   expect_no_lint("#> [1] 1", linter)
+  # R's #line directives
+  expect_no_lint('#line 10 "x.R"', linter)
 })
 
 test_that("comment_linter blocks disallowed usages", {
@@ -68,6 +70,9 @@ test_that("comment_linter blocks disallowed usages", {
     linter
   )
   expect_lint(" #!/usr/bin/env Rscript", list(lint_msg("#"), line_number = 1L, column_number = 2L), linter)
+  # only a line number at the start of a line makes a #line directive
+  expect_lint("#line of text", lint_msg("#"), linter)
+  expect_lint(" #line 10", lint_msg("#"), linter)
 })
 
 test_that("lints vectorize", {
