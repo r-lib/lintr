@@ -98,6 +98,10 @@ empty_nodeset <- empty_named_nodeset <- list()
 class(empty_nodeset) <- class(empty_named_nodeset) <- "xml_nodeset"
 names(empty_named_nodeset) <- character()
 
+# Only xml_find_all_() short-circuits empty inputs: ~50 linters chain xml_find_function_calls() into xml_find_all_(),
+#   making it the primary empty-nodeset hot path. Empty hits in xml_find_{first,chr,num,lgl}_() overwhelmingly come
+#   from eager lint_message construction and are better avoided via lazy evaluation in xml_nodes_to_lints();
+#   xml_attr_() and xml_name_() are already cheaper in {xml2} than an R-level guard.
 xml_find_all_ <- function(x, xpath, ns = empty_namespace, ...) {
   if (length(x) == 0L) {
     return(empty_nodeset)
@@ -106,30 +110,18 @@ xml_find_all_ <- function(x, xpath, ns = empty_namespace, ...) {
 }
 
 xml_find_first_ <- function(x, xpath, ns = empty_namespace) {
-  if (length(x) == 0L) {
-    return(unname(x))
-  }
   xml_find_first(x, xpath, ns = ns)
 }
 
 xml_find_chr_ <- function(x, xpath, ns = empty_namespace) {
-  if (length(x) == 0L) {
-    return(character())
-  }
   xml_find_chr(x, xpath, ns = ns)
 }
 
 xml_find_num_ <- function(x, xpath, ns = empty_namespace) {
-  if (length(x) == 0L) {
-    return(numeric())
-  }
   xml_find_num(x, xpath, ns = ns)
 }
 
 xml_find_lgl_ <- function(x, xpath, ns = empty_namespace) {
-  if (length(x) == 0L) {
-    return(logical())
-  }
   xml_find_lgl(x, xpath, ns = ns)
 }
 
