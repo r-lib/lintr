@@ -10,6 +10,9 @@
 #' `column_number_xpath` and `range_start_xpath` are assumed to always refer to locations on the starting line of the
 #' `xml` node.
 #'
+#' `lint_message` is evaluated lazily (only when `length(xml) > 0L`), so dynamic message expressions
+#' or functions can be passed directly without manual empty-nodeset guards.
+#'
 #' @inheritParams lint-s3
 #' @param xml An `xml_node` object (to generate one `Lint`) or an
 #'   `xml_nodeset` object (to generate several `Lint`s), e.g. as returned by
@@ -19,8 +22,9 @@
 #'   returned typically by [lint()], or more generally
 #'   by [get_source_expressions()].
 #' @param lint_message The message to be included as the `message`
-#'   to the `Lint` object. If `lint_message` is a character vector the same length as `xml`,
-#'   the `i`-th lint will be given the `i`-th message.
+#'   to the `Lint` object. Either a character vector (of length 1 or the same length as `xml`,
+#'   in which case the `i`-th lint will be given the `i`-th message) or a function taking `xml`
+#'   and returning such a character vector.
 #' @param column_number_xpath XPath expression to return the column number location of the lint.
 #'   Defaults to the start of the range matched by `range_start_xpath`. See details for more information.
 #' @param range_start_xpath XPath expression to return the range start location of the lint.
@@ -38,7 +42,17 @@ xml_nodes_to_lints <- function(xml, source_expression, lint_message,
   if (length(xml) == 0L) {
     return(list())
   }
-  if (is_nodeset_like(xml)) {
+  is_nodeset_input <- is_nodeset_like(xml)
+  if (!is_nodeset_input && !is_node(xml)) {
+    cli_abort(c(
+      x = "Expected an {.cls xml_nodeset}, a {.cls list} of xml_nodes, or an {.cls xml_node}.",
+      i = "Instead got {.obj_type_friendly {xml}}."
+    ))
+  }
+  if (is.function(lint_message)) {
+    lint_message <- lint_message(xml)
+  }
+  if (is_nodeset_input) {
     lints <- .mapply(
       xml_nodes_to_lints,
       dots = list(xml = xml, lint_message = lint_message),
@@ -52,11 +66,6 @@ xml_nodes_to_lints <- function(xml, source_expression, lint_message,
     )
     class(lints) <- "lints"
     return(lints)
-  } else if (!is_node(xml)) {
-    cli_abort(c(
-      x = "Expected an {.cls xml_nodeset}, a {.cls list} of xml_nodes, or an {.cls xml_node}.",
-      i = "Instead got {.obj_type_friendly {xml}}."
-    ))
   }
   type <- match.arg(type, c("style", "warning", "error"))
   line1 <- xml_attr_(xml, "line1")

@@ -25,8 +25,9 @@ returned typically by \code{\link[=lint]{lint()}}, or more generally
 by \code{\link[=get_source_expressions]{get_source_expressions()}}.}
 
 \item{lint_message}{The message to be included as the \code{message}
-to the \code{Lint} object. If \code{lint_message} is a character vector the same length as \code{xml},
-the \code{i}-th lint will be given the \code{i}-th message.}
+to the \code{Lint} object. Either a character vector (of length 1 or the same length as \code{xml},
+in which case the \code{i}-th lint will be given the \code{i}-th message) or a function taking \code{xml}
+and returning such a character vector.}
 
 \item{type}{type of lint.}
 
@@ -52,4 +53,7 @@ The location XPaths, \code{column_number_xpath}, \code{range_start_xpath} and \c
 Note that the location line number cannot be changed and lints spanning multiple lines will ignore \code{range_end_xpath}.
 \code{column_number_xpath} and \code{range_start_xpath} are assumed to always refer to locations on the starting line of the
 \code{xml} node.
+
+\code{lint_message} is evaluated lazily (only when \code{length(xml) > 0L}), so dynamic message expressions
+or functions can be passed directly without manual empty-nodeset guards.
 }
