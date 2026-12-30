@@ -51,12 +51,7 @@ ifelse_censor_linter <- function() {
   ]]")
   match_first_xpath <- glue("boolean(expr[2][{expr1} = {first_branch}])")
 
-  Linter(linter_level = "expression", function(source_expression) {
-    # nolint next: undesirable_function_name_linter.
-    ifelse_calls <- xml_parent(source_expression$xml_find_function_calls(ifelse_funs))
-    ifelse_calls <- strip_comments_from_subtree(ifelse_calls)
-    bad_expr <- xml_find_all_(ifelse_calls, xpath)
-
+  get_lint_message <- function(bad_expr) {
     matched_call <- xp_call_name(bad_expr)
     operator <- xml_find_chr_(bad_expr, "string(expr[2]/*[2])")
     match_first <- xml_find_lgl_(bad_expr, match_first_xpath)
@@ -65,14 +60,22 @@ ifelse_censor_linter <- function() {
     second_var <- rep_len("y", length(match_first))
     first_var[!match_first] <- "y"
     second_var[!match_first] <- "x"
+    sprintf(
+      "%s(x, y) is preferable to %s(x %s y, %s, %s).",
+      optimizer, matched_call, operator, first_var, second_var
+    )
+  }
+
+  Linter(linter_level = "expression", function(source_expression) {
+    # nolint next: undesirable_function_name_linter.
+    ifelse_calls <- xml_parent(source_expression$xml_find_function_calls(ifelse_funs))
+    ifelse_calls <- strip_comments_from_subtree(ifelse_calls)
+    bad_expr <- xml_find_all_(ifelse_calls, xpath)
 
     xml_nodes_to_lints(
       bad_expr,
       source_expression = source_expression,
-      lint_message = sprintf(
-        "%s(x, y) is preferable to %s(x %s y, %s, %s).",
-        optimizer, matched_call, operator, first_var, second_var
-      ),
+      lint_message = get_lint_message,
       type = "warning"
     )
   })

@@ -25,8 +25,9 @@ returned typically by \code{\link[=lint]{lint()}}, or more generally
 by \code{\link[=get_source_expressions]{get_source_expressions()}}.}
 
 \item{lint_message}{The message to be included as the \code{message}
-to the \code{Lint} object. If \code{lint_message} is a character vector the same length as \code{xml},
-the \code{i}-th lint will be given the \code{i}-th message.}
+to the \code{Lint} object. Either a character vector (of length 1 or the same length as \code{xml},
+in which case the \code{i}-th lint will be given the \code{i}-th message) or a function taking \code{xml}
+and returning such a character vector.}
 
 \item{type}{type of lint.}
 

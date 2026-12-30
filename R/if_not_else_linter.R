@@ -93,13 +93,12 @@ if_not_else_linter <- function(exceptions = c("is.null", "is.na", "missing")) {
     )
 
     ifelse_expr <- xml_find_all_(ifelse_calls, ifelse_xpath)
-    ifelse_call <- xp_call_name(ifelse_expr)
     ifelse_lints <- xml_nodes_to_lints(
       ifelse_expr,
       source_expression = source_expression,
       lint_message = sprintf(
         "Prefer `%1$s(A, x, y)` to the less-readable `%1$s(!A, y, x)`.",
-        ifelse_call
+        xp_call_name(ifelse_expr)
       ),
       type = "warning"
     )

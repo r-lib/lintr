@@ -57,16 +57,11 @@ all_equal_linter <- function() {
       ]"
     )
 
-    has_tolerance_arg <- xml_find_lgl_(
-      dangerous_unwrapped_all_equal,
-      "boolean(SYMBOL_SUB[text() = 'tolerance'])"
-    )
-
     unwrapped_all_equal_lints <- xml_nodes_to_lints(
       dangerous_unwrapped_all_equal,
       source_expression = source_expression,
       lint_message = ifelse(
-        has_tolerance_arg,
+        xml_find_lgl_(dangerous_unwrapped_all_equal, "boolean(SYMBOL_SUB[text() = 'tolerance'])"),
         "Wrap all.equal() in isTRUE().",
         "Wrap all.equal() in isTRUE(), or replace it by identical() if no tolerance is required."
       ),
