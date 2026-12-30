@@ -17,34 +17,36 @@ see also \code{\link[=available_tags]{available_tags()}}.
 \section{Tags}{
 The following tags exist:
 \itemize{
-\item{\link[=best_practices_linters]{best_practices} (66 linters)}
+\item{\link[=best_practices_linters]{best_practices} (69 linters)}
 \item{\link[=common_mistakes_linters]{common_mistakes} (13 linters)}
-\item{\link[=configurable_linters]{configurable} (44 linters)}
+\item{\link[=configurable_linters]{configurable} (45 linters)}
 \item{\link[=consistency_linters]{consistency} (33 linters)}
 \item{\link[=correctness_linters]{correctness} (7 linters)}
-\item{\link[=default_linters]{default} (26 linters)}
-\item{\link[=efficiency_linters]{efficiency} (30 linters)}
+\item{\link[=default_linters]{default} (27 linters)}
+\item{\link[=efficiency_linters]{efficiency} (31 linters)}
 \item{\link[=executing_linters]{executing} (6 linters)}
-\item{\link[=package_development_linters]{package_development} (15 linters)}
-\item{\link[=pkg_testthat_linters]{pkg_testthat} (13 linters)}
-\item{\link[=readability_linters]{readability} (67 linters)}
+\item{\link[=package_development_linters]{package_development} (16 linters)}
+\item{\link[=pkg_testthat_linters]{pkg_testthat} (14 linters)}
+\item{\link[=portability_linters]{portability} (9 linters)}
+\item{\link[=readability_linters]{readability} (69 linters)}
 \item{\link[=regex_linters]{regex} (4 linters)}
-\item{\link[=robustness_linters]{robustness} (19 linters)}
-\item{\link[=style_linters]{style} (40 linters)}
+\item{\link[=robustness_linters]{robustness} (21 linters)}
+\item{\link[=style_linters]{style} (41 linters)}
 \item{\link[=tidy_design_linters]{tidy_design} (1 linters)}
 }
 }
 \section{Linters}{
 The following linters exist:
 \itemize{
-\item{\code{\link{absolute_path_linter}} (tags: best_practices, configurable, robustness)}
-\item{\code{\link{all_equal_linter}} (tags: common_mistakes, robustness)}
+\item{\code{\link{absolute_path_linter}} (tags: best_practices, configurable, portability, robustness)}
+\item{\code{\link{all_equal_linter}} (tags: common_mistakes, portability, robustness)}
 \item{\code{\link{any_duplicated_linter}} (tags: best_practices, efficiency)}
 \item{\code{\link{any_is_na_linter}} (tags: best_practices, efficiency)}
 \item{\code{\link{assignment_linter}} (tags: configurable, consistency, default, style)}
-\item{\code{\link{backport_linter}} (tags: configurable, package_development, robustness)}
+\item{\code{\link{backport_linter}} (tags: configurable, package_development, portability, robustness)}
 \item{\code{\link{boolean_arithmetic_linter}} (tags: best_practices, efficiency, readability)}
 \item{\code{\link{brace_linter}} (tags: configurable, default, readability, style)}
+\item{\code{\link{can_coerce_linter}} (tags: best_practices, efficiency, robustness)}
 \item{\code{\link{class_equals_linter}} (tags: best_practices, consistency, robustness)}
 \item{\code{\link{coalesce_linter}} (tags: best_practices, consistency, readability)}
 \item{\code{\link{commas_linter}} (tags: configurable, default, readability, style)}
@@ -56,7 +58,7 @@ The following linters exist:
 \item{\code{\link{consecutive_assertion_linter}} (tags: consistency, readability, style)}
 \item{\code{\link{consecutive_mutate_linter}} (tags: configurable, consistency, efficiency, readability)}
 \item{\code{\link{cyclocomp_linter}} (tags: best_practices, configurable, readability, style)}
-\item{\code{\link{download_file_linter}} (tags: best_practices, common_mistakes, robustness)}
+\item{\code{\link{download_file_linter}} (tags: best_practices, common_mistakes, portability, robustness)}
 \item{\code{\link{duplicate_argument_linter}} (tags: common_mistakes, configurable, correctness)}
 \item{\code{\link{empty_assignment_linter}} (tags: best_practices, readability)}
 \item{\code{\link{equals_na_linter}} (tags: common_mistakes, correctness, default, robustness)}
@@ -64,6 +66,7 @@ The following linters exist:
 \item{\code{\link{expect_identical_linter}} (tags: package_development, pkg_testthat)}
 \item{\code{\link{expect_length_linter}} (tags: best_practices, package_development, pkg_testthat, readability)}
 \item{\code{\link{expect_named_linter}} (tags: best_practices, package_development, pkg_testthat, readability)}
+\item{\code{\link{expect_no_condition_linter}} (tags: best_practices, package_development, pkg_testthat, readability)}
 \item{\code{\link{expect_not_linter}} (tags: best_practices, package_development, pkg_testthat, readability)}
 \item{\code{\link{expect_null_linter}} (tags: best_practices, package_development, pkg_testthat)}
 \item{\code{\link{expect_s3_class_linter}} (tags: best_practices, package_development, pkg_testthat)}
@@ -80,6 +83,7 @@ The following linters exist:
 \item{\code{\link{if_switch_linter}} (tags: best_practices, configurable, consistency, efficiency, readability)}
 \item{\code{\link{ifelse_censor_linter}} (tags: best_practices, efficiency)}
 \item{\code{\link{implicit_assignment_linter}} (tags: best_practices, configurable, readability, style)}
+\item{\code{\link{implicit_coercion_linter}} (tags: best_practices, configurable, default, readability, robustness, style)}
 \item{\code{\link{implicit_integer_linter}} (tags: best_practices, configurable, consistency, style)}
 \item{\code{\link{indentation_linter}} (tags: configurable, default, readability, style)}
 \item{\code{\link{infix_spaces_linter}} (tags: configurable, default, readability, style)}
@@ -100,7 +104,7 @@ The following linters exist:
 \item{\code{\link{namespace_linter}} (tags: configurable, correctness, executing, robustness)}
 \item{\code{\link{nested_ifelse_linter}} (tags: efficiency, readability)}
 \item{\code{\link{nested_pipe_linter}} (tags: configurable, consistency, readability)}
-\item{\code{\link{nonportable_path_linter}} (tags: best_practices, configurable, robustness)}
+\item{\code{\link{nonportable_path_linter}} (tags: best_practices, configurable, portability, robustness)}
 \item{\code{\link{nrow_subset_linter}} (tags: best_practices, consistency, efficiency)}
 \item{\code{\link{numeric_leading_zero_linter}} (tags: consistency, readability, style)}
 \item{\code{\link{nzchar_linter}} (tags: best_practices, consistency, efficiency)}
@@ -112,9 +116,9 @@ The following linters exist:
 \item{\code{\link{outer_negation_linter}} (tags: best_practices, efficiency, readability)}
 \item{\code{\link{package_hooks_linter}} (tags: correctness, package_development, style)}
 \item{\code{\link{paren_body_linter}} (tags: default, readability, style)}
-\item{\code{\link{paste_linter}} (tags: best_practices, configurable, consistency)}
+\item{\code{\link{paste_linter}} (tags: best_practices, configurable, consistency, portability)}
 \item{\code{\link{pipe_call_linter}} (tags: readability, style)}
-\item{\code{\link{pipe_consistency_linter}} (tags: configurable, default, readability, style)}
+\item{\code{\link{pipe_consistency_linter}} (tags: configurable, default, portability, readability, style)}
 \item{\code{\link{pipe_continuation_linter}} (tags: default, readability, style)}
 \item{\code{\link{pipe_return_linter}} (tags: best_practices, common_mistakes)}
 \item{\code{\link{print_linter}} (tags: best_practices, consistency)}
@@ -136,8 +140,8 @@ The following linters exist:
 \item{\code{\link{sprintf_linter}} (tags: common_mistakes, correctness)}
 \item{\code{\link{stopifnot_all_linter}} (tags: best_practices, readability)}
 \item{\code{\link{string_boundary_linter}} (tags: configurable, efficiency, readability, regex)}
-\item{\code{\link{strings_as_factors_linter}} (tags: robustness)}
-\item{\code{\link{system_file_linter}} (tags: best_practices, consistency, readability)}
+\item{\code{\link{strings_as_factors_linter}} (tags: portability, robustness)}
+\item{\code{\link{system_file_linter}} (tags: best_practices, consistency, portability, readability)}
 \item{\code{\link{T_and_F_symbol_linter}} (tags: best_practices, consistency, default, readability, robustness, style)}
 \item{\code{\link{terminal_close_linter}} (tags: best_practices, robustness)}
 \item{\code{\link{todo_comment_linter}} (tags: configurable, style)}

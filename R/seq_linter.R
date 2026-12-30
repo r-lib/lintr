@@ -132,10 +132,8 @@ seq_linter <- function() {
   }
 
   get_seq_lint_message <- function(seq_expr) {
+    seq_expr <- strip_comments_from_subtree(seq_expr)
     n_expr <- length(seq_expr)
-    if (n_expr == 0L) {
-      return(character())
-    }
     # vectors which are read/updated in parallel
     seq_metadata <- data.frame(
       raw_expr1 = character(n_expr),
@@ -204,11 +202,7 @@ seq_linter <- function() {
       xml_find_all_(seq_calls, seq_xpath),
       xml_find_all_(xml, colon_xpath)
     )
-    seq_expr <- strip_comments_from_subtree(seq_expr)
-
-    lint_message <- get_seq_lint_message(seq_expr)
-
-    seq_lints <- xml_nodes_to_lints(seq_expr, source_expression, lint_message, type = "warning")
+    seq_lints <- xml_nodes_to_lints(seq_expr, source_expression, get_seq_lint_message, type = "warning")
 
     seq_len_calls <- source_expression$xml_find_function_calls("seq_len")
     seq_len_expr <- xml_find_all_(seq_len_calls, seq_len_xpath)

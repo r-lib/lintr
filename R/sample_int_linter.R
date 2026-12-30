@@ -64,19 +64,22 @@ sample_int_linter <- function() {
     /parent::expr
   ")
 
-  Linter(linter_level = "expression", function(source_expression) {
-    xml_calls <- source_expression$xml_find_function_calls("sample")
-    bad_expr <- xml_find_all_(xml_calls, xpath)
-
+  get_lint_message <- function(bad_expr) {
     first_call <- xp_call_name(bad_expr, depth = 2L)
     original <- sprintf("%s(n)", first_call)
     original[xml_find_lgl_(bad_expr, "boolean(expr[2]/OP-COLON)")] <- "1:n"
     original[xml_find_lgl_(bad_expr, "boolean(expr[2]/NUM_CONST)")] <- "n"
+    paste0("sample.int(n, m, ...) is preferable to sample(", original, ", m, ...).")
+  }
+
+  Linter(linter_level = "expression", function(source_expression) {
+    xml_calls <- source_expression$xml_find_function_calls("sample")
+    bad_expr <- xml_find_all_(xml_calls, xpath)
 
     xml_nodes_to_lints(
       bad_expr,
       source_expression = source_expression,
-      lint_message = paste0("sample.int(n, m, ...) is preferable to sample(", original, ", m, ...)."),
+      lint_message = get_lint_message,
       type = "warning"
     )
   })

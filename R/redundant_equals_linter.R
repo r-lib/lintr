@@ -45,6 +45,7 @@
 #' @seealso
 #' - [linters] for a complete list of linters available in lintr.
 #' - [outer_negation_linter()]
+#' - [implicit_coercion_linter()]
 #' @export
 redundant_equals_linter <- function() {
   xpath <- "
@@ -58,13 +59,12 @@ redundant_equals_linter <- function() {
     xml <- source_expression$xml_parsed_content
 
     bad_expr <- xml_find_all_(xml, xpath)
-    op <- xml_find_chr_(bad_expr, "string(*[not(self::COMMENT)][2])")
 
     xml_nodes_to_lints(
       bad_expr,
       source_expression = source_expression,
       lint_message = paste(
-        "Using", op, "on a logical vector is redundant.",
+        "Using", xml_find_chr_(bad_expr, "string(*[not(self::COMMENT)][2])"), "on a logical vector is redundant.",
         "Well-named logical vectors can be used directly in filtering.",
         "For data.table's `i` argument, wrap the column name in (), like `DT[(is_treatment)]`."
       ),

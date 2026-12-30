@@ -16,6 +16,7 @@ The following linters are tagged with 'best_practices':
 \item{\code{\link{any_duplicated_linter}}}
 \item{\code{\link{any_is_na_linter}}}
 \item{\code{\link{boolean_arithmetic_linter}}}
+\item{\code{\link{can_coerce_linter}}}
 \item{\code{\link{class_equals_linter}}}
 \item{\code{\link{coalesce_linter}}}
 \item{\code{\link{commented_code_linter}}}
@@ -28,6 +29,7 @@ The following linters are tagged with 'best_practices':
 \item{\code{\link{expect_comparison_linter}}}
 \item{\code{\link{expect_length_linter}}}
 \item{\code{\link{expect_named_linter}}}
+\item{\code{\link{expect_no_condition_linter}}}
 \item{\code{\link{expect_not_linter}}}
 \item{\code{\link{expect_null_linter}}}
 \item{\code{\link{expect_s3_class_linter}}}
@@ -42,6 +44,7 @@ The following linters are tagged with 'best_practices':
 \item{\code{\link{if_switch_linter}}}
 \item{\code{\link{ifelse_censor_linter}}}
 \item{\code{\link{implicit_assignment_linter}}}
+\item{\code{\link{implicit_coercion_linter}}}
 \item{\code{\link{implicit_integer_linter}}}
 \item{\code{\link{is_numeric_linter}}}
 \item{\code{\link{length_levels_linter}}}

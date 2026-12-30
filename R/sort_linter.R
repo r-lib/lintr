@@ -109,18 +109,11 @@ sort_linter <- function() {
 
   arg_values_xpath <- glue("{arguments_xpath}/following-sibling::expr[1]")
 
-  Linter(linter_level = "expression", function(source_expression) {
-    order_calls <- source_expression$xml_find_function_calls("order") |>
-      xml_find_all_("parent::*/parent::*") |>
-      strip_comments_from_subtree()
-
-    order_expr <- xml_find_all_(order_calls, order_xpath)
-
+  get_order_message <- function(order_expr) {
     variable <- xml_find_chr_(
       order_expr,
       "string(.//SYMBOL_FUNCTION_CALL[text() = 'order']/parent::expr[1]/following-sibling::expr[1])"
     )
-
     orig_call <- sprintf("%s[%s]", variable, get_r_string(order_expr))
 
     # Reconstruct new argument call for each expression separately
@@ -135,58 +128,19 @@ sort_linter <- function() {
     }, character(1L))
 
     new_call <- sprintf("sort(%s, %s)", variable, arguments)
-
-    order_lints <- xml_nodes_to_lints(
-      order_expr,
-      source_expression = source_expression,
-      lint_message = paste0(
-        new_call, " is better than ", orig_call, ". ",
-        "Note that it's always preferable to save the output of order() for the same variable ",
-        "as a local variable than to re-compute it."
-      ),
-      type = "warning"
+    paste0(
+      new_call, " is better than ", orig_call, ". ",
+      "Note that it's always preferable to save the output of order() for the same variable ",
+      "as a local variable than to re-compute it."
     )
+  }
 
-    sort_calls <- source_expression$xml_find_function_calls("sort") |>
-      xml_find_all_("parent::*/parent::*/parent::*") |>
-      strip_comments_from_subtree()
-    sorted_expr <- xml_find_all_(sort_calls, sorted_xpath)
-
-    sorted_op <- xml_find_chr_(sorted_expr, "string(*[2])")
-    lint_message <- ifelse(
-      sorted_op == "==",
-      "Use !is.unsorted(x) to test the sortedness of a vector.",
-      "Use is.unsorted(x) to test the unsortedness of a vector."
-    )
-
-    sorted_identical_expr <- xml_find_all_(sort_calls, sorted_identical_xpath)
-    is_negated <- xml_find_lgl_(
-      sorted_identical_expr,
-      "boolean(preceding-sibling::OP-EXCLAMATION)"
-    )
-
-    lint_message <- c(
-      lint_message,
-      ifelse(
-        is_negated,
-        "Use is.unsorted(x) to test the unsortedness of a vector.",
-        "Use !is.unsorted(x) to test the sortedness of a vector."
-      )
-    )
-
-    sorted_lints <- xml_nodes_to_lints(
-      combine_nodesets(sorted_expr, sorted_identical_expr),
-      source_expression = source_expression,
-      lint_message = lint_message,
-      type = "warning"
-    )
-
-    rev_sort_calls <- xml_find_all_(sort_calls, "expr[1][expr[1]/SYMBOL_FUNCTION_CALL[text() = 'rev']]")
+  get_rev_sort_message <- function(rev_sort_calls) {
     na_last <- xml_find_chr_(
       rev_sort_calls,
       "string(expr[2]/SYMBOL_SUB[text() = 'na.last']/following-sibling::expr[1]/NUM_CONST)"
     )
-    rev_sort_msg <- ifelse(
+    ifelse(
       na_last %in% c("TRUE", "FALSE", "NA"),
       sprintf(
         "Use sort(x, decreasing = TRUE, na.last = %s) instead of rev(sort(x, na.last = %s)).",
@@ -195,10 +149,56 @@ sort_linter <- function() {
       ),
       "Use sort(x, decreasing = TRUE) instead of rev(sort(x)). If present, `na.last` value needs to be flipped"
     )
+  }
+
+  Linter(linter_level = "expression", function(source_expression) {
+    order_calls <- source_expression$xml_find_function_calls("order") |>
+      xml_find_all_("parent::*/parent::*") |>
+      strip_comments_from_subtree()
+
+    order_expr <- xml_find_all_(order_calls, order_xpath)
+
+    order_lints <- xml_nodes_to_lints(
+      order_expr,
+      source_expression = source_expression,
+      lint_message = get_order_message,
+      type = "warning"
+    )
+
+    sort_calls <- source_expression$xml_find_function_calls("sort") |>
+      xml_find_all_("parent::*/parent::*/parent::*") |>
+      strip_comments_from_subtree()
+    sorted_expr <- xml_find_all_(sort_calls, sorted_xpath)
+    sorted_identical_expr <- xml_find_all_(sort_calls, sorted_identical_xpath)
+
+    sorted_lints <- c(
+      xml_nodes_to_lints(
+        sorted_expr,
+        source_expression = source_expression,
+        lint_message = ifelse(
+          xml_find_chr_(sorted_expr, "string(*[2])") == "==",
+          "Use !is.unsorted(x) to test the sortedness of a vector.",
+          "Use is.unsorted(x) to test the unsortedness of a vector."
+        ),
+        type = "warning"
+      ),
+      xml_nodes_to_lints(
+        sorted_identical_expr,
+        source_expression = source_expression,
+        lint_message = ifelse(
+          xml_find_lgl_(sorted_identical_expr, "boolean(preceding-sibling::OP-EXCLAMATION)"),
+          "Use is.unsorted(x) to test the unsortedness of a vector.",
+          "Use !is.unsorted(x) to test the sortedness of a vector."
+        ),
+        type = "warning"
+      )
+    )
+
+    rev_sort_calls <- xml_find_all_(sort_calls, "expr[1][expr[1]/SYMBOL_FUNCTION_CALL[text() = 'rev']]")
     rev_sort_lints <- xml_nodes_to_lints(
       rev_sort_calls,
       source_expression = source_expression,
-      lint_message = rev_sort_msg,
+      lint_message = get_rev_sort_message,
       type = "warning"
     )
 

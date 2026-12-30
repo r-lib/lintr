@@ -54,10 +54,13 @@ todo_comment_linter <- function(todo = c("todo", "fixme"), except_regex = NULL) 
     valid_todo_regex <- paste0("#+'?", rex::shortcuts$any_spaces, "(?:", paste(except_regex, collapse = "|"), ")")
   }
 
-  Linter(linter_level = "expression", function(source_expression) {
-    xml <- source_expression$xml_parsed_content
+  Linter(linter_level = "file", function(source_expression) {
+    xml <- source_expression$full_xml_parsed_content
 
     comment_expr <- xml_find_all_(xml, "//COMMENT")
+    if (length(comment_expr) == 0L) {
+      return(list())
+    }
     comment_text <- xml_text(comment_expr)
     invalid_todo <- re_matches_logical(comment_text, todo_comment_regex, ignore.case = TRUE)
     if (!is.null(valid_todo_regex)) {

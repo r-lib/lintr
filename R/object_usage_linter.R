@@ -30,7 +30,7 @@
 #'   text = "foo <- function() { x <- 1; return(x) }",
 #'   linters = object_usage_linter()
 #' )
-#' @evalRd rd_linters("package_development")
+#' @evalRd rd_tags("object_usage_linter")
 #' @seealso [linters] for a complete list of linters available in lintr.
 #' @export
 object_usage_linter <- function(interpret_glue = NULL, interpret_extensions = c("glue", "rlang"), skip_with = TRUE) {
@@ -326,7 +326,7 @@ get_imported_symbols <- function(xml, library_lint_hook) {
       getNamespaceExports(pkg),
       error = function(e) {
         lib_paths <- .libPaths() # nolint: undesirable_function_name. .libPaths() is necessary here.
-        lib_noun <- if (length(lib_paths) == 1L) "library" else "libraries"
+        lib_noun <- ngettext(length(lib_paths), "library", "libraries", domain = NA)
         lint_msg <- paste0(
           "Could not find exported symbols for package \"", pkg, "\" in ", lib_noun, " ",
           toString(shQuote(lib_paths)), " (", conditionMessage(e), "). This may lead to false positives."

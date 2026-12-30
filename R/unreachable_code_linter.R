@@ -76,11 +76,6 @@
 #' @seealso [linters] for a complete list of linters available in lintr.
 #' @export
 unreachable_code_linter <- function(allow_comment_regex = getOption("covr.exclude_end", "# nocov end")) {
-  expr_after_control <- "
-    (//REPEAT | //ELSE | //FOR)/following-sibling::expr[1]
-    | (//IF | //WHILE)/following-sibling::expr[2]
-  "
-
   # normal case: expression after terminal call is on the next line
   unreachable_expr_cond_ws <- "
   following-sibling::*[
@@ -98,21 +93,29 @@ unreachable_code_linter <- function(allow_comment_regex = getOption("covr.exclud
     ][1]
   "
 
-  terminal_fun_expr <-
-    "(//FUNCTION | //OP-LAMBDA)/following-sibling::expr[OP-LEFT-BRACE][last()]"
+  xpath_after_terminal_expr <- glue("{unreachable_expr_cond_ws} | {unreachable_expr_cond_sc}")
 
   # NB: use not(OP-DOLLAR) to prevent matching process$stop(), #1051
-  terminal_call_cond <- "expr[1][
+  terminal_call_xpath <- "
+  self::*[
     not(OP-DOLLAR or OP-AT)
     and SYMBOL_FUNCTION_CALL[text() = 'return' or text() = 'stop']
-  ]"
+  ]/parent::expr
+  "
 
-  xpath_after_terminal_node <- glue("
-    ({expr_after_control} | {terminal_fun_expr})//expr[{terminal_call_cond}]/{unreachable_expr_cond_ws}
-    | ({expr_after_control} | {terminal_fun_expr})//expr[{terminal_call_cond}]/{unreachable_expr_cond_sc}
-    | ({expr_after_control})//expr[NEXT or BREAK]/{unreachable_expr_cond_ws}
-    | ({expr_after_control})//expr[NEXT or BREAK]/{unreachable_expr_cond_sc}
-  ")
+  in_control_cond <- "
+    preceding-sibling::REPEAT
+    or preceding-sibling::FOR
+    or preceding-sibling::ELSE
+    or ((preceding-sibling::IF or preceding-sibling::WHILE) and preceding-sibling::expr)
+  "
+  in_fun_cond <- "
+    OP-LEFT-BRACE
+    and (preceding-sibling::FUNCTION or preceding-sibling::OP-LAMBDA)
+    and not(following-sibling::expr[OP-LEFT-BRACE])
+  "
+  in_control_xpath <- glue("boolean(ancestor::expr[{in_control_cond}])")
+  in_control_or_fun_xpath <- glue("boolean(ancestor::expr[{in_control_cond} or ({in_fun_cond})])")
 
   xpath_terminal_node <- "string(
     (preceding-sibling::exprlist//expr | preceding-sibling::expr)
@@ -133,7 +136,21 @@ unreachable_code_linter <- function(allow_comment_regex = getOption("covr.exclud
     /following-sibling::ELSE/following-sibling::expr[1]
   "
 
+  find_unreachable_after <- function(terminal_exprs, ancestor_xpath) {
+    if (length(terminal_exprs) == 0L) {
+      return(list())
+    }
+    nodes <- xml_find_all_(terminal_exprs, xpath_after_terminal_expr)
+    if (length(nodes) == 0L) {
+      return(list())
+    }
+    nodes[xml_find_lgl_(nodes, ancestor_xpath)]
+  }
+
   handle_inline_conditions <- function(expr) {
+    if (length(expr) == 0L) {
+      return(list())
+    }
     expr <- lapply(
       expr,
       function(x) {
@@ -150,26 +167,39 @@ unreachable_code_linter <- function(allow_comment_regex = getOption("covr.exclud
   Linter(linter_level = "expression", function(source_expression) {
     xml <- source_expression$xml_parsed_content
 
-    # run here because 'settings$exclude_end' may not be set correctly at "compile time".
-    # also build with '|', not rex::rex(or(.)), the latter which will double-escape the regex.
-    allow_comment_regex <- paste(union(allow_comment_regex, settings$exclude_end), collapse = "|")
+    terminal_calls <- source_expression$xml_find_function_calls(c("return", "stop"))
+    if (length(terminal_calls) > 0L) {
+      terminal_calls <- xml_find_all_(terminal_calls, terminal_call_xpath)
+    }
+    after_terminal_call <- find_unreachable_after(terminal_calls, in_control_or_fun_xpath)
 
-    expr_after_terminal_node <- xml_find_all_(xml, xpath_after_terminal_node)
+    jump_exprs <- xml_find_all_(xml, "//NEXT/parent::expr | //BREAK/parent::expr")
+    after_jump <- find_unreachable_after(jump_exprs, in_control_xpath)
 
-    is_valid_comment <- xml_name_(expr_after_terminal_node) == "COMMENT" &
-      re_matches_logical(xml_text(expr_after_terminal_node), allow_comment_regex)
+    expr_after_terminal_node <- combine_nodesets(after_terminal_call, after_jump)
 
-    expr_after_terminal_node <- expr_after_terminal_node[!is_valid_comment]
-    terminal_node <- xml_find_chr_(expr_after_terminal_node, xpath_terminal_node)
-    terminal_node <-
-      ifelse(terminal_node %in% c("return", "stop"), paste0(terminal_node, "()"), paste0("`", terminal_node, "`"))
+    if (length(expr_after_terminal_node) > 0L) {
+      # run here because 'settings$exclude_end' may not be set correctly at "compile time".
+      # also build with '|', not rex::rex(or(.)), the latter which will double-escape the regex.
+      allow_comment_regex <- paste(union(allow_comment_regex, settings$exclude_end), collapse = "|")
 
-    lints_after_terminal_node <- xml_nodes_to_lints(
-      expr_after_terminal_node,
-      source_expression = source_expression,
-      lint_message = sprintf("Remove code and comments coming after %s.", terminal_node),
-      type = "warning"
-    )
+      is_valid_comment <- xml_name_(expr_after_terminal_node) == "COMMENT" &
+        re_matches_logical(xml_text(expr_after_terminal_node), allow_comment_regex)
+
+      expr_after_terminal_node <- expr_after_terminal_node[!is_valid_comment]
+      terminal_node <- xml_find_chr_(expr_after_terminal_node, xpath_terminal_node)
+      terminal_node <-
+        ifelse(terminal_node %in% c("return", "stop"), paste0(terminal_node, "()"), paste0("`", terminal_node, "`"))
+
+      lints_after_terminal_node <- xml_nodes_to_lints(
+        expr_after_terminal_node,
+        source_expression = source_expression,
+        lint_message = sprintf("Remove code and comments coming after %s.", terminal_node),
+        type = "warning"
+      )
+    } else {
+      lints_after_terminal_node <- list()
+    }
 
     expr_if_while <- handle_inline_conditions(xml_find_all_(xml, xpath_if_while))
 

@@ -216,3 +216,14 @@ test_that("build_line_ref formats hyperlinks when ansi hyperlink support is acti
   l1 <- Lint("dummy.R", line_number = 1L, type = "style", message = "msg", line = "x")
   expect_match(format(l1), "\033]8;.*file://")
 })
+
+test_that("format.lint colors style, warning, and error lints appropriately", {
+  withr::local_options(cli.num_colors = 8L)
+  l_style <- Lint("dummy.R", type = "style", message = "style msg", line = "x")
+  l_warning <- Lint("dummy.R", type = "warning", message = "warning msg", line = "x")
+  l_error <- Lint("dummy.R", type = "error", message = "error msg", line = "x")
+
+  expect_match(format(l_style), cli::col_blue("style: "), fixed = TRUE)
+  expect_match(format(l_warning), cli::col_magenta("warning: "), fixed = TRUE)
+  expect_match(format(l_error), cli::col_red("error: "), fixed = TRUE)
+})

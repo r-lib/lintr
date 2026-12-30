@@ -60,7 +60,7 @@ patrick::with_parameters_test_that(
   },
   char = c(
     "^", "$", "{", "}", "(", ")", ".", "*", "+", "?",
-    "|", "[", "]", R"(\\)", "<", ">", "=", ":", ";", "/",
+    "|", "[", "]", R"(\\)", "=", ":", ";", "/",
     "_", "-", "!", "@", "#", "%", "&", "~"
   )
 )
@@ -167,6 +167,44 @@ test_that("str_replace_all's multi-replacement version is handled", {
   #   Instead, ensure that no lint is returned for this case
   expect_no_lint('str_replace_all(x, c("one" = "1", "two" = "2", "three" = "3"))', linter)
   expect_no_lint('grepl(c("a" = "b"), x)', linter)
+  expect_no_lint(
+    trim_some('
+      grepl(c("a" = # why
+        "b"), x)
+    '),
+    linter
+  )
+})
+
+test_that("strings that are only part of the pattern expression are skipped", {
+  linter <- fixed_regex_linter()
+
+  expect_no_lint('grepl(x$"a", y)', linter)
+  expect_no_lint('grepl(x@"b", y)', linter)
+  expect_no_lint('grepl(pkg::"c", y)', linter)
+  expect_no_lint('grepl("pkg"::d, y)', linter)
+  expect_no_lint('grepl(pattern = pkg::"c", y)', linter)
+
+  expect_no_lint('str_detect(y, x$"a")', linter)
+  expect_no_lint('str_detect(y, x@"b")', linter)
+  expect_no_lint('str_detect(y, pkg::"c")', linter)
+  expect_no_lint('str_detect(y, "pkg"::d)', linter)
+
+  # comments inside the pattern expression don't matter
+  expect_no_lint(
+    trim_some('
+      grepl(x$ # comment
+        "a", y)
+    '),
+    linter
+  )
+  expect_no_lint(
+    trim_some('
+      str_detect(y, "pkg":: # comment
+        d)
+    '),
+    linter
+  )
 })
 
 test_that("1- or 2-width octal escape sequences are handled", {
@@ -238,6 +276,24 @@ test_that("fixed replacements vectorize and recognize str_detect", {
     list(
       list(rex::rex('Use "abcdefg" with fixed = TRUE'), line_number = 2L),
       list(rex::rex('Use "a..b\\n" with fixed = TRUE'), line_number = 3L)
+    ),
+    linter
+  )
+
+  # word boundaries vectorize too: \< is only static with perl = TRUE and in stringr
+  expect_lint(
+    trim_some(R"({
+      grepl('\\<a', x)
+      grepl('\\<b', x, perl = FALSE)
+      grepl('\\<c', x, perl = TRUE)
+      str_detect(x, '\\<d')
+      grepl('\\<e', x, perl = use_perl)
+      grepl('f', x)
+    })"),
+    list(
+      list(rex::rex('Use "<c" with fixed = TRUE'), line_number = 4L),
+      list(rex::rex('Use stringr::fixed("<d") as the pattern'), line_number = 5L),
+      list(rex::rex('Use "f" with fixed = TRUE'), line_number = 7L)
     ),
     linter
   )
@@ -354,7 +410,6 @@ local({
     "[]]",                   "[]]",                   "]",
     R"(\\.)",                R"(\\.)",                ".",
     R"(\\:)",                R"(\\:)",                ":",
-    R"(\\<)",                R"(\\<)",                "<",
     R"(\\$)",                R"(\\$)",                "$",
     R"([\1])",               R"([\1])",               R"(\001)",
     R"(\1)",                 R"(\1)",                 R"(\001)",
@@ -404,6 +459,37 @@ local({
   )
 })
 # styler: on
+
+test_that("\\< and \\> are only static when they aren't word boundaries", {
+  linter <- fixed_regex_linter()
+  lint_msg <- rex::rex("This regular expression is static")
+
+  # word boundaries in the default (TRE) regex engine
+  expect_no_lint(R"{sub('_stuff\\>', '', x)}", linter)
+  expect_no_lint(R"{grepl('\\<abc', x)}", linter)
+  expect_no_lint(R"{strsplit(x, '\\>')}", linter)
+  expect_no_lint(R"{list.files(pattern = '\\<abc')}", linter)
+  expect_no_lint(R"{grepl('\\<abc', x, perl = FALSE)}", linter)
+  expect_no_lint(R"{grepl('\\<abc', x, perl = use_perl)}", linter)
+  expect_no_lint(R"{x |> grepl(pattern = '\\<abc')}", linter)
+  expect_no_lint(R"{grepl('\\<abc', x)}", fixed_regex_linter(allow_unescaped = TRUE))
+  # in the default engine, a backslash inside brackets is literal, so '[\\<]' matches '\\' or '<'
+  expect_no_lint(R"{grepl('[\\<]', x)}", linter)
+
+  # literal '<' and '>' with perl = TRUE and in {stringr}
+  expect_lint(R"{grepl('\\<', x, perl = TRUE)}", rex::rex('Use "<" with fixed = TRUE'), linter)
+  expect_lint(R"{sub('_stuff\\>', '', x, perl = T)}", rex::rex('Use "_stuff>" with fixed = TRUE'), linter)
+  expect_lint(R"{grepl(pattern = '\\>', perl = TRUE, x)}", lint_msg, linter)
+  expect_lint(R"{str_detect(x, '\\<')}", rex::rex('Use stringr::fixed("<") as the pattern'), linter)
+  expect_lint(R"{grepl('[\\<]', x, perl = TRUE)}", rex::rex('Use "<" with fixed = TRUE'), linter)
+
+  # an escaped backslash followed by '<' is static in any engine
+  expect_lint(R"{grepl('\\\\<', x)}", rex::rex(R"(Use "\\<" with fixed = TRUE)"), linter)
+
+  # an escaped backslash followed by \< is still a word boundary in the default engine
+  expect_no_lint(R"{grepl('\\\\\\<', x)}", linter)
+  expect_lint(R"{grepl('\\\\\\<', x, perl = TRUE)}", rex::rex(R"(Use "\\<" with fixed = TRUE)"), linter)
+})
 
 test_that("'unescaped' regex can optionally be skipped", {
   linter <- fixed_regex_linter(allow_unescaped = TRUE)

@@ -196,34 +196,36 @@ indentation_linter <- function(indent = 2L, hanging_indent_style = c("tidy", "al
     ")"
   )
 
-  global_nodes <- function(nodes) paste0("//", nodes, collapse = "|")
-  xp_indent_changes <- paste(
-    c(
-      glue("//{paren_tokens_left}[not(
-        @line1 = following-sibling::expr[
-          @line2 > @line1 and
-          ({xp_has_nested_block})
-        ]/@line1
-      )]"),
-      glue("({ global_nodes(infix_tokens) })[{xp_last_on_line}{infix_condition} and not({xp_cond_same_line_paren})]"),
-      glue("({ global_nodes(no_paren_keywords) })[{xp_last_on_line}]"),
-      glue("
-        ({ global_nodes(keyword_tokens) })
-          /following-sibling::OP-RIGHT-PAREN[
-            {xp_last_on_line} and
-            not(following-sibling::expr[1][OP-LEFT-BRACE])
+  xp_indent_changes <- local({
+    global_nodes <- function(nodes) paste0("//", nodes, collapse = "|")
+    paste(
+      c(
+        glue("//{paren_tokens_left}[not(
+          @line1 = following-sibling::expr[
+            @line2 > @line1 and
+            ({xp_has_nested_block})
+          ]/@line1
+        )]"),
+        glue("({ global_nodes(infix_tokens) })[{xp_last_on_line}{infix_condition} and not({xp_cond_same_line_paren})]"),
+        glue("({ global_nodes(no_paren_keywords) })[{xp_last_on_line}]"),
+        glue("
+          ({ global_nodes(keyword_tokens) })
+            /following-sibling::OP-RIGHT-PAREN[
+              {xp_last_on_line} and
+              not(following-sibling::expr[1][OP-LEFT-BRACE])
+            ]
+        "),
+        # FOR loop is strange, #2564
+        glue("
+          //forcond[
+            OP-RIGHT-PAREN/{xp_last_on_line}
+            and not(following-sibling::expr[1]/OP-LEFT-BRACE)
           ]
-      "),
-      # FOR loop is strange, #2564
-      glue("
-        //forcond[
-          OP-RIGHT-PAREN/{xp_last_on_line}
-          and not(following-sibling::expr[1]/OP-LEFT-BRACE)
-        ]
-      ")
-    ),
-    collapse = " | "
-  )
+        ")
+      ),
+      collapse = " | "
+    )
+  })
 
   xp_multiline_string <- "//STR_CONST[@line1 < @line2]"
   build_line_metadata <- function(source_expression) {

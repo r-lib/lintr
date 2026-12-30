@@ -44,17 +44,19 @@ system_file_linter <- function() {
       xml_find_all_(system_file_calls, system_file_xpath)
     )
 
-    outer_call <- xp_call_name(bad_expr)
-    lint_message <- paste(
-      "Use the `...` argument of system.file() to expand paths,",
-      'e.g. system.file("data", "model.csv", package = "myrf") instead of',
-      ifelse(
-        outer_call == "system.file",
-        'system.file(file.path("data", "model.csv"), package = "myrf")',
-        'file.path(system.file(package = "myrf"), "data", "model.csv")'
-      )
+    xml_nodes_to_lints(
+      bad_expr,
+      source_expression,
+      lint_message = paste(
+        "Use the `...` argument of system.file() to expand paths,",
+        'e.g. system.file("data", "model.csv", package = "myrf") instead of',
+        ifelse(
+          xp_call_name(bad_expr) == "system.file",
+          'system.file(file.path("data", "model.csv"), package = "myrf")',
+          'file.path(system.file(package = "myrf"), "data", "model.csv")'
+        )
+      ),
+      type = "warning"
     )
-
-    xml_nodes_to_lints(bad_expr, source_expression, lint_message, type = "warning")
   })
 }
