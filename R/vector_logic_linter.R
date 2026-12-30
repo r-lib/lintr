@@ -121,20 +121,18 @@ vector_logic_linter <- function() {
     xml_call <- source_expression$xml_find_function_calls(c("subset", "filter"))
 
     condition_expr <- xml_find_all_(xml, condition_xpath)
-    condition_op <- xml_text(condition_expr)
     condition_lints <- xml_nodes_to_lints(
       condition_expr,
       source_expression = source_expression,
-      lint_message = sprintf("Use `%s` in conditional expressions.", strrep(condition_op, 2L)),
+      lint_message = sprintf("Use `%s` in conditional expressions.", strrep(xml_text(condition_expr), 2L)),
       type = "warning"
     )
 
     subset_expr <- xml_find_all_(xml_call, subset_xpath)
-    subset_op <- xml_text(subset_expr)
     subset_lints <- xml_nodes_to_lints(
       subset_expr,
       source_expression = source_expression,
-      lint_message = sprintf("Use `%s` in subsetting expressions.", substr(subset_op, 1L, 1L)),
+      lint_message = sprintf("Use `%s` in subsetting expressions.", substr(xml_text(subset_expr), 1L, 1L)),
       type = "warning"
     )
 

@@ -44,17 +44,25 @@ expect_shape_linter <- function() {
     /parent::expr[not(SYMBOL_SUB[text() = 'info' or contains(text(), 'label')])]
   ")
 
+  get_lint_message <- function(bad_expr) {
+    matched_function <- xp_call_name(bad_expr)
+    shape_function <- xp_call_name(bad_expr, depth = 2L, condition = shape_funs)
+    shape_arg_var <- ifelse(shape_function == "dim", "d", "n")
+    sprintf(
+      "expect_shape(x, %1$s = %2$s) is better than %3$s(%1$s(x), %2$s)",
+      shape_function, shape_arg_var, matched_function
+    )
+  }
+
   Linter(linter_level = "expression", function(source_expression) {
     xml_calls <- source_expression$xml_find_function_calls(c("expect_equal", "expect_identical"))
     bad_expr <- xml_find_all_(xml_calls, xpath)
 
-    matched_function <- xp_call_name(bad_expr)
-    shape_function <- xp_call_name(bad_expr, depth = 2L, condition = shape_funs)
-    shape_arg_var <- ifelse(shape_function == "dim", "d", "n")
-    lint_message <- sprintf(
-      "expect_shape(x, %1$s = %2$s) is better than %3$s(%1$s(x), %2$s)",
-      shape_function, shape_arg_var, matched_function
+    xml_nodes_to_lints(
+      bad_expr,
+      source_expression,
+      lint_message = get_lint_message,
+      type = "warning"
     )
-    xml_nodes_to_lints(bad_expr, source_expression, lint_message, type = "warning")
   })
 }
