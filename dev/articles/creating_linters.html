@@ -280,10 +280,14 @@ objects corresponding to any “bad” usages found in
 <code><a href="../reference/xml_nodes_to_lints.html">?xml_nodes_to_lints</a></code> for details about the arguments. Note
 that here, the <code>message</code> for the lint is always the same, but
 for many linters, the message is customized to more closely match the
-observed usage. In such cases, <code>xml_nodes_to_lint()</code> can
-conveniently accept a function in <code>lint_message</code> which takes
-a node as input and converts it to a customized message. See, for
-example, <code>seq_linter</code>.</p>
+observed usage. In such cases, <code><a href="../reference/xml_nodes_to_lints.html">xml_nodes_to_lints()</a></code> can
+accept either a character vector of length <code>length(bad_expr)</code>
+or a vectorized function in <code>lint_message</code> that takes
+<code>bad_expr</code> and returns the customized message(s). Because
+<code>lint_message</code> is evaluated lazily (only when
+<code>length(bad_expr) &gt; 0L</code>), passing a helper function or
+inline expression directly avoids doing any message-formatting work on
+non-matching expressions. See, for example, <code>seq_linter</code>.</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">linter_level</span> <span class="op">=</span> <span class="st">"expression"</span></span></code></pre></div>
 <p>This is a more efficient way to implement the condition

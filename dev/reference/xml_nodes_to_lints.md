@@ -39,9 +39,10 @@ xml_nodes_to_lints(
 
 - lint_message:
 
-  The message to be included as the `message` to the `Lint` object. If
-  `lint_message` is a character vector the same length as `xml`, the
-  `i`-th lint will be given the `i`-th message.
+  The message to be included as the `message` to the `Lint` object.
+  Either a character vector (of length 1 or the same length as `xml`, in
+  which case the `i`-th lint will be given the `i`-th message) or a
+  function taking `xml` and returning such a character vector.
 
 - type:
 

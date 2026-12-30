@@ -229,9 +229,13 @@ which returns `Lint` objects corresponding to any “bad” usages found in
 for details about the arguments. Note that here, the `message` for the
 lint is always the same, but for many linters, the message is customized
 to more closely match the observed usage. In such cases,
-`xml_nodes_to_lint()` can conveniently accept a function in
-`lint_message` which takes a node as input and converts it to a
-customized message. See, for example, `seq_linter`.
+[`xml_nodes_to_lints()`](https://lintr.r-lib.org/dev/reference/xml_nodes_to_lints.md)
+can accept either a character vector of length `length(bad_expr)` or a
+vectorized function in `lint_message` that takes `bad_expr` and returns
+the customized message(s). Because `lint_message` is evaluated lazily
+(only when `length(bad_expr) > 0L`), passing a helper function or inline
+expression directly avoids doing any message-formatting work on
+non-matching expressions. See, for example, `seq_linter`.
 
 ``` r
 
