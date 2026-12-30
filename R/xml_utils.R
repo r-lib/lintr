@@ -93,23 +93,42 @@ empty_ns <- character()
 names(empty_ns) <- character()
 class(empty_ns) <- "xml_namespace"
 
+# placeholder empty xml_nodeset objects to avoid xml2 S3 dispatch and allocation on empty inputs
+empty_nodeset <- structure(list(), class = "xml_nodeset")
+empty_named_nodeset <- structure(setNames(list(), character()), class = "xml_nodeset")
+
 xml_find_all_ <- function(x, xpath, ns = empty_ns, ...) {
+  if (length(x) == 0L) {
+    return(empty_nodeset)
+  }
   xml_find_all(x, xpath, ns = ns, ...)
 }
 
 xml_find_first_ <- function(x, xpath, ns = empty_ns) {
+  if (length(x) == 0L) {
+    return(unname(x))
+  }
   xml_find_first(x, xpath, ns = ns)
 }
 
 xml_find_chr_ <- function(x, xpath, ns = empty_ns) {
+  if (length(x) == 0L) {
+    return(character())
+  }
   xml_find_chr(x, xpath, ns = ns)
 }
 
 xml_find_num_ <- function(x, xpath, ns = empty_ns) {
+  if (length(x) == 0L) {
+    return(numeric())
+  }
   xml_find_num(x, xpath, ns = ns)
 }
 
 xml_find_lgl_ <- function(x, xpath, ns = empty_ns) {
+  if (length(x) == 0L) {
+    return(logical())
+  }
   xml_find_lgl(x, xpath, ns = ns)
 }
 

@@ -83,8 +83,11 @@ xp_call_name <- function(expr, depth = 1L, condition = NULL) {
   if (!is.null(condition) && !is.character(condition)) {
     cli_abort("{.arg condition} must be a character vector or NULL, not {.obj_type_friendly {condition}}.")
   }
-  is_valid_expr <- is_node(expr) || is_nodeset(expr)
-  if (!is_valid_expr) {
+  if (is_nodeset(expr)) {
+    if (length(expr) == 0L) {
+      return(character())
+    }
+  } else if (!is_node(expr)) {
     cli_abort(c(
       i = "{.arg expr} must be an {.cls xml_nodeset} or an {.cls xml_node}.",
       x = "Instead, it is {.obj_type_friendly {expr}}."
@@ -155,6 +158,9 @@ xp_strip_comments <- function(xpath) re_substitutes(xpath, xpath_comment_re, "",
 # TODO(r-lib/xml2#433): remove this and just use c()
 combine_nodesets <- function(...) {
   res <- c(...)
+  if (length(res) == 0L) {
+    return(empty_nodeset)
+  }
   class(res) <- "xml_nodeset"
   res
 }
