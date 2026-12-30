@@ -5,7 +5,7 @@
 #' set per marker.
 #'
 #' Comments consisting only of the marker (e.g. `#` or `####`) are not linted,
-#' nor are a shebang on the first line and the special comments used by
+#' nor are a shebang on the first line or the special comments used by
 #' [knitr::spin()], Quarto chunk options, `{xaringan}` and printed output (`#+`,
 #' `#-`, `#|`, `#<<` and `#>`).
 #'
