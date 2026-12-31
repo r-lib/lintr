@@ -31,6 +31,7 @@
 <url><loc>https://lintr.r-lib.org/dev/reference/clear_cache.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/coalesce_linter.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/commas_linter.html</loc></url>
+<url><loc>https://lintr.r-lib.org/dev/reference/comment_linter.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/commented_code_linter.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/common_mistakes_linters.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/comparison_negation_linter.html</loc></url>

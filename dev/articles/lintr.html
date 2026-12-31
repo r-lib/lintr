@@ -365,106 +365,111 @@ default settings are also shown.</p>
 <td align="left">allow_trailing = FALSE</td>
 </tr>
 <tr class="even">
+<td align="left">comment_linter</td>
+<td align="left">spacing_style = “one_or_more”, spacing_overrides =
+list(any = c(“#+”, “#-”, “#|”, “#&lt;&lt;”, “#&gt;”))</td>
+</tr>
+<tr class="odd">
 <td align="left">commented_code_linter</td>
 <td align="left"></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">equals_na_linter</td>
 <td align="left"></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">function_left_parentheses_linter</td>
 <td align="left"></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">implicit_coercion_linter</td>
 <td align="left">coercers = c(“anyDuplicated”, “bitwAnd”, “bitwOr”,
 “bitwXor”)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">indentation_linter</td>
 <td align="left">indent = 2L, hanging_indent_style = “tidy”,
 assignment_as_infix = TRUE</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">infix_spaces_linter</td>
 <td align="left">exclude_operators = NULL, allow_multiple_spaces =
 TRUE</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">line_length_linter</td>
 <td align="left">length = 80L, ignore_string_bodies = FALSE,
 allow_alignment_calls = c(“tribble”, “rowwiseDT”), allow_long_test_names
 = TRUE</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">object_length_linter</td>
 <td align="left">length = 30L</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">object_name_linter</td>
 <td align="left">styles = c(“snake_case”, “symbols”), regexes =
 character(0)</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">object_usage_linter</td>
 <td align="left">interpret_glue = NULL, interpret_extensions = c(“glue”,
 “rlang”), skip_with = TRUE</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">paren_body_linter</td>
 <td align="left"></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">pipe_consistency_linter</td>
 <td align="left">pipe = “|&gt;”</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">pipe_continuation_linter</td>
 <td align="left"></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">quotes_linter</td>
 <td align="left">delimiter = “"”</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">return_linter</td>
 <td align="left">return_style = “implicit”, allow_implicit_else = TRUE,
 return_functions = NULL, except = NULL, except_regex = NULL</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">semicolon_linter</td>
 <td align="left">allow_compound = FALSE, allow_trailing = FALSE</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">seq_linter</td>
 <td align="left"></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">spaces_inside_linter</td>
 <td align="left"></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">spaces_left_parentheses_linter</td>
 <td align="left"></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">T_and_F_symbol_linter</td>
 <td align="left"></td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">trailing_blank_lines_linter</td>
 <td align="left"></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">trailing_whitespace_linter</td>
 <td align="left">allow_empty_lines = FALSE, allow_in_strings = TRUE</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">vector_logic_linter</td>
 <td align="left"></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">whitespace_linter</td>
 <td align="left"></td>
 </tr>
@@ -488,43 +493,44 @@ included:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">linters</span><span class="op">)</span></span>
 <span><span class="co">#&gt;  [1] "backport_linter"                  "boolean_arithmetic_linter"       </span></span>
 <span><span class="co">#&gt;  [3] "brace_linter"                     "coalesce_linter"                 </span></span>
-<span><span class="co">#&gt;  [5] "commas_linter"                    "commented_code_linter"           </span></span>
-<span><span class="co">#&gt;  [7] "comparison_negation_linter"       "conjunct_test_linter"            </span></span>
-<span><span class="co">#&gt;  [9] "consecutive_assertion_linter"     "consecutive_mutate_linter"       </span></span>
-<span><span class="co">#&gt; [11] "cyclocomp_linter"                 "empty_assignment_linter"         </span></span>
-<span><span class="co">#&gt; [13] "expect_comparison_linter"         "expect_identical_linter"         </span></span>
-<span><span class="co">#&gt; [15] "expect_length_linter"             "expect_named_linter"             </span></span>
-<span><span class="co">#&gt; [17] "expect_no_condition_linter"       "expect_not_linter"               </span></span>
-<span><span class="co">#&gt; [19] "expect_null_linter"               "expect_s3_class_linter"          </span></span>
-<span><span class="co">#&gt; [21] "expect_s4_class_linter"           "expect_shape_linter"             </span></span>
-<span><span class="co">#&gt; [23] "expect_true_false_linter"         "expect_type_linter"              </span></span>
-<span><span class="co">#&gt; [25] "fixed_regex_linter"               "for_loop_index_linter"           </span></span>
-<span><span class="co">#&gt; [27] "function_left_parentheses_linter" "function_return_linter"          </span></span>
-<span><span class="co">#&gt; [29] "if_not_else_linter"               "if_switch_linter"                </span></span>
-<span><span class="co">#&gt; [31] "implicit_assignment_linter"       "implicit_coercion_linter"        </span></span>
-<span><span class="co">#&gt; [33] "indentation_linter"               "infix_spaces_linter"             </span></span>
-<span><span class="co">#&gt; [35] "inner_combine_linter"             "is_numeric_linter"               </span></span>
-<span><span class="co">#&gt; [37] "keyword_quote_linter"             "length_levels_linter"            </span></span>
-<span><span class="co">#&gt; [39] "lengths_linter"                   "library_call_linter"             </span></span>
-<span><span class="co">#&gt; [41] "line_length_linter"               "list2df_linter"                  </span></span>
-<span><span class="co">#&gt; [43] "matrix_apply_linter"              "nested_ifelse_linter"            </span></span>
-<span><span class="co">#&gt; [45] "nested_pipe_linter"               "numeric_leading_zero_linter"     </span></span>
-<span><span class="co">#&gt; [47] "object_length_linter"             "object_overwrite_linter"         </span></span>
-<span><span class="co">#&gt; [49] "object_usage_linter"              "one_call_pipe_linter"            </span></span>
-<span><span class="co">#&gt; [51] "outer_negation_linter"            "package_hooks_linter"            </span></span>
-<span><span class="co">#&gt; [53] "paren_body_linter"                "pipe_call_linter"                </span></span>
-<span><span class="co">#&gt; [55] "pipe_consistency_linter"          "pipe_continuation_linter"        </span></span>
-<span><span class="co">#&gt; [57] "quotes_linter"                    "redundant_equals_linter"         </span></span>
-<span><span class="co">#&gt; [59] "rep_len_linter"                   "repeat_linter"                   </span></span>
-<span><span class="co">#&gt; [61] "sample_int_linter"                "scalar_in_linter"                </span></span>
-<span><span class="co">#&gt; [63] "semicolon_linter"                 "sort_linter"                     </span></span>
-<span><span class="co">#&gt; [65] "spaces_inside_linter"             "spaces_left_parentheses_linter"  </span></span>
-<span><span class="co">#&gt; [67] "stopifnot_all_linter"             "string_boundary_linter"          </span></span>
-<span><span class="co">#&gt; [69] "system_file_linter"               "T_and_F_symbol_linter"           </span></span>
-<span><span class="co">#&gt; [71] "testthat_skip_linter"             "unnecessary_concatenation_linter"</span></span>
-<span><span class="co">#&gt; [73] "unnecessary_lambda_linter"        "unnecessary_nesting_linter"      </span></span>
-<span><span class="co">#&gt; [75] "unnecessary_placeholder_linter"   "unreachable_code_linter"         </span></span>
-<span><span class="co">#&gt; [77] "which_grepl_linter"               "yoda_test_linter"</span></span></code></pre></div>
+<span><span class="co">#&gt;  [5] "commas_linter"                    "comment_linter"                  </span></span>
+<span><span class="co">#&gt;  [7] "commented_code_linter"            "comparison_negation_linter"      </span></span>
+<span><span class="co">#&gt;  [9] "conjunct_test_linter"             "consecutive_assertion_linter"    </span></span>
+<span><span class="co">#&gt; [11] "consecutive_mutate_linter"        "cyclocomp_linter"                </span></span>
+<span><span class="co">#&gt; [13] "empty_assignment_linter"          "expect_comparison_linter"        </span></span>
+<span><span class="co">#&gt; [15] "expect_identical_linter"          "expect_length_linter"            </span></span>
+<span><span class="co">#&gt; [17] "expect_named_linter"              "expect_no_condition_linter"      </span></span>
+<span><span class="co">#&gt; [19] "expect_not_linter"                "expect_null_linter"              </span></span>
+<span><span class="co">#&gt; [21] "expect_s3_class_linter"           "expect_s4_class_linter"          </span></span>
+<span><span class="co">#&gt; [23] "expect_shape_linter"              "expect_true_false_linter"        </span></span>
+<span><span class="co">#&gt; [25] "expect_type_linter"               "fixed_regex_linter"              </span></span>
+<span><span class="co">#&gt; [27] "for_loop_index_linter"            "function_left_parentheses_linter"</span></span>
+<span><span class="co">#&gt; [29] "function_return_linter"           "if_not_else_linter"              </span></span>
+<span><span class="co">#&gt; [31] "if_switch_linter"                 "implicit_assignment_linter"      </span></span>
+<span><span class="co">#&gt; [33] "implicit_coercion_linter"         "indentation_linter"              </span></span>
+<span><span class="co">#&gt; [35] "infix_spaces_linter"              "inner_combine_linter"            </span></span>
+<span><span class="co">#&gt; [37] "is_numeric_linter"                "keyword_quote_linter"            </span></span>
+<span><span class="co">#&gt; [39] "length_levels_linter"             "lengths_linter"                  </span></span>
+<span><span class="co">#&gt; [41] "library_call_linter"              "line_length_linter"              </span></span>
+<span><span class="co">#&gt; [43] "list2df_linter"                   "matrix_apply_linter"             </span></span>
+<span><span class="co">#&gt; [45] "nested_ifelse_linter"             "nested_pipe_linter"              </span></span>
+<span><span class="co">#&gt; [47] "numeric_leading_zero_linter"      "object_length_linter"            </span></span>
+<span><span class="co">#&gt; [49] "object_overwrite_linter"          "object_usage_linter"             </span></span>
+<span><span class="co">#&gt; [51] "one_call_pipe_linter"             "outer_negation_linter"           </span></span>
+<span><span class="co">#&gt; [53] "package_hooks_linter"             "paren_body_linter"               </span></span>
+<span><span class="co">#&gt; [55] "pipe_call_linter"                 "pipe_consistency_linter"         </span></span>
+<span><span class="co">#&gt; [57] "pipe_continuation_linter"         "quotes_linter"                   </span></span>
+<span><span class="co">#&gt; [59] "redundant_equals_linter"          "rep_len_linter"                  </span></span>
+<span><span class="co">#&gt; [61] "repeat_linter"                    "sample_int_linter"               </span></span>
+<span><span class="co">#&gt; [63] "scalar_in_linter"                 "semicolon_linter"                </span></span>
+<span><span class="co">#&gt; [65] "sort_linter"                      "spaces_inside_linter"            </span></span>
+<span><span class="co">#&gt; [67] "spaces_left_parentheses_linter"   "stopifnot_all_linter"            </span></span>
+<span><span class="co">#&gt; [69] "string_boundary_linter"           "system_file_linter"              </span></span>
+<span><span class="co">#&gt; [71] "T_and_F_symbol_linter"            "testthat_skip_linter"            </span></span>
+<span><span class="co">#&gt; [73] "unnecessary_concatenation_linter" "unnecessary_lambda_linter"       </span></span>
+<span><span class="co">#&gt; [75] "unnecessary_nesting_linter"       "unnecessary_placeholder_linter"  </span></span>
+<span><span class="co">#&gt; [77] "unreachable_code_linter"          "which_grepl_linter"              </span></span>
+<span><span class="co">#&gt; [79] "yoda_test_linter"</span></span></code></pre></div>
 <p>You can include tag-based linters in the configuration file, and
 customize them further:</p>
 <div class="sourceCode" id="cb8"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a><span class="fu">linters</span><span class="kw">:</span><span class="at"> linters_with_tags(</span></span>
@@ -547,61 +553,62 @@ using</p>
 <span><span class="co">#&gt;   [7] "boolean_arithmetic_linter"        "brace_linter"                    </span></span>
 <span><span class="co">#&gt;   [9] "can_coerce_linter"                "class_equals_linter"             </span></span>
 <span><span class="co">#&gt;  [11] "coalesce_linter"                  "commas_linter"                   </span></span>
-<span><span class="co">#&gt;  [13] "commented_code_linter"            "comparison_negation_linter"      </span></span>
-<span><span class="co">#&gt;  [15] "condition_call_linter"            "condition_message_linter"        </span></span>
-<span><span class="co">#&gt;  [17] "conjunct_test_linter"             "consecutive_assertion_linter"    </span></span>
-<span><span class="co">#&gt;  [19] "consecutive_mutate_linter"        "cyclocomp_linter"                </span></span>
-<span><span class="co">#&gt;  [21] "download_file_linter"             "duplicate_argument_linter"       </span></span>
-<span><span class="co">#&gt;  [23] "empty_assignment_linter"          "equals_na_linter"                </span></span>
-<span><span class="co">#&gt;  [25] "expect_comparison_linter"         "expect_identical_linter"         </span></span>
-<span><span class="co">#&gt;  [27] "expect_length_linter"             "expect_named_linter"             </span></span>
-<span><span class="co">#&gt;  [29] "expect_no_condition_linter"       "expect_not_linter"               </span></span>
-<span><span class="co">#&gt;  [31] "expect_null_linter"               "expect_s3_class_linter"          </span></span>
-<span><span class="co">#&gt;  [33] "expect_s4_class_linter"           "expect_shape_linter"             </span></span>
-<span><span class="co">#&gt;  [35] "expect_true_false_linter"         "expect_type_linter"              </span></span>
-<span><span class="co">#&gt;  [37] "fixed_regex_linter"               "for_loop_index_linter"           </span></span>
-<span><span class="co">#&gt;  [39] "function_argument_linter"         "function_left_parentheses_linter"</span></span>
-<span><span class="co">#&gt;  [41] "function_return_linter"           "if_not_else_linter"              </span></span>
-<span><span class="co">#&gt;  [43] "if_switch_linter"                 "ifelse_censor_linter"            </span></span>
-<span><span class="co">#&gt;  [45] "implicit_assignment_linter"       "implicit_coercion_linter"        </span></span>
-<span><span class="co">#&gt;  [47] "implicit_integer_linter"          "indentation_linter"              </span></span>
-<span><span class="co">#&gt;  [49] "infix_spaces_linter"              "inner_combine_linter"            </span></span>
-<span><span class="co">#&gt;  [51] "is_numeric_linter"                "keyword_quote_linter"            </span></span>
-<span><span class="co">#&gt;  [53] "length_levels_linter"             "length_test_linter"              </span></span>
-<span><span class="co">#&gt;  [55] "lengths_linter"                   "library_call_linter"             </span></span>
-<span><span class="co">#&gt;  [57] "line_length_linter"               "list2df_linter"                  </span></span>
-<span><span class="co">#&gt;  [59] "list_comparison_linter"           "literal_coercion_linter"         </span></span>
-<span><span class="co">#&gt;  [61] "matrix_apply_linter"              "missing_argument_linter"         </span></span>
-<span><span class="co">#&gt;  [63] "missing_package_linter"           "namespace_linter"                </span></span>
-<span><span class="co">#&gt;  [65] "nested_ifelse_linter"             "nested_pipe_linter"              </span></span>
-<span><span class="co">#&gt;  [67] "nonportable_path_linter"          "nrow_subset_linter"              </span></span>
-<span><span class="co">#&gt;  [69] "numeric_leading_zero_linter"      "nzchar_linter"                   </span></span>
-<span><span class="co">#&gt;  [71] "object_length_linter"             "object_name_linter"              </span></span>
-<span><span class="co">#&gt;  [73] "object_overwrite_linter"          "object_usage_linter"             </span></span>
-<span><span class="co">#&gt;  [75] "one_call_pipe_linter"             "outer_negation_linter"           </span></span>
-<span><span class="co">#&gt;  [77] "package_hooks_linter"             "paren_body_linter"               </span></span>
-<span><span class="co">#&gt;  [79] "paste_linter"                     "pipe_call_linter"                </span></span>
-<span><span class="co">#&gt;  [81] "pipe_consistency_linter"          "pipe_continuation_linter"        </span></span>
-<span><span class="co">#&gt;  [83] "pipe_return_linter"               "print_linter"                    </span></span>
-<span><span class="co">#&gt;  [85] "quotes_linter"                    "redundant_equals_linter"         </span></span>
-<span><span class="co">#&gt;  [87] "redundant_ifelse_linter"          "regex_subset_linter"             </span></span>
-<span><span class="co">#&gt;  [89] "rep_len_linter"                   "repeat_linter"                   </span></span>
-<span><span class="co">#&gt;  [91] "return_linter"                    "routine_registration_linter"     </span></span>
-<span><span class="co">#&gt;  [93] "sample_int_linter"                "scalar_in_linter"                </span></span>
-<span><span class="co">#&gt;  [95] "semicolon_linter"                 "seq_linter"                      </span></span>
-<span><span class="co">#&gt;  [97] "sort_linter"                      "spaces_inside_linter"            </span></span>
-<span><span class="co">#&gt;  [99] "spaces_left_parentheses_linter"   "sprintf_linter"                  </span></span>
-<span><span class="co">#&gt; [101] "stopifnot_all_linter"             "string_boundary_linter"          </span></span>
-<span><span class="co">#&gt; [103] "strings_as_factors_linter"        "system_file_linter"              </span></span>
-<span><span class="co">#&gt; [105] "T_and_F_symbol_linter"            "terminal_close_linter"           </span></span>
-<span><span class="co">#&gt; [107] "testthat_skip_linter"             "todo_comment_linter"             </span></span>
-<span><span class="co">#&gt; [109] "trailing_blank_lines_linter"      "trailing_whitespace_linter"      </span></span>
-<span><span class="co">#&gt; [111] "undesirable_function_linter"      "undesirable_operator_linter"     </span></span>
-<span><span class="co">#&gt; [113] "unnecessary_concatenation_linter" "unnecessary_lambda_linter"       </span></span>
-<span><span class="co">#&gt; [115] "unnecessary_nesting_linter"       "unnecessary_placeholder_linter"  </span></span>
-<span><span class="co">#&gt; [117] "unreachable_code_linter"          "unused_import_linter"            </span></span>
-<span><span class="co">#&gt; [119] "vector_logic_linter"              "which_grepl_linter"              </span></span>
-<span><span class="co">#&gt; [121] "whitespace_linter"                "yoda_test_linter"</span></span></code></pre></div>
+<span><span class="co">#&gt;  [13] "comment_linter"                   "commented_code_linter"           </span></span>
+<span><span class="co">#&gt;  [15] "comparison_negation_linter"       "condition_call_linter"           </span></span>
+<span><span class="co">#&gt;  [17] "condition_message_linter"         "conjunct_test_linter"            </span></span>
+<span><span class="co">#&gt;  [19] "consecutive_assertion_linter"     "consecutive_mutate_linter"       </span></span>
+<span><span class="co">#&gt;  [21] "cyclocomp_linter"                 "download_file_linter"            </span></span>
+<span><span class="co">#&gt;  [23] "duplicate_argument_linter"        "empty_assignment_linter"         </span></span>
+<span><span class="co">#&gt;  [25] "equals_na_linter"                 "expect_comparison_linter"        </span></span>
+<span><span class="co">#&gt;  [27] "expect_identical_linter"          "expect_length_linter"            </span></span>
+<span><span class="co">#&gt;  [29] "expect_named_linter"              "expect_no_condition_linter"      </span></span>
+<span><span class="co">#&gt;  [31] "expect_not_linter"                "expect_null_linter"              </span></span>
+<span><span class="co">#&gt;  [33] "expect_s3_class_linter"           "expect_s4_class_linter"          </span></span>
+<span><span class="co">#&gt;  [35] "expect_shape_linter"              "expect_true_false_linter"        </span></span>
+<span><span class="co">#&gt;  [37] "expect_type_linter"               "fixed_regex_linter"              </span></span>
+<span><span class="co">#&gt;  [39] "for_loop_index_linter"            "function_argument_linter"        </span></span>
+<span><span class="co">#&gt;  [41] "function_left_parentheses_linter" "function_return_linter"          </span></span>
+<span><span class="co">#&gt;  [43] "if_not_else_linter"               "if_switch_linter"                </span></span>
+<span><span class="co">#&gt;  [45] "ifelse_censor_linter"             "implicit_assignment_linter"      </span></span>
+<span><span class="co">#&gt;  [47] "implicit_coercion_linter"         "implicit_integer_linter"         </span></span>
+<span><span class="co">#&gt;  [49] "indentation_linter"               "infix_spaces_linter"             </span></span>
+<span><span class="co">#&gt;  [51] "inner_combine_linter"             "is_numeric_linter"               </span></span>
+<span><span class="co">#&gt;  [53] "keyword_quote_linter"             "length_levels_linter"            </span></span>
+<span><span class="co">#&gt;  [55] "length_test_linter"               "lengths_linter"                  </span></span>
+<span><span class="co">#&gt;  [57] "library_call_linter"              "line_length_linter"              </span></span>
+<span><span class="co">#&gt;  [59] "list2df_linter"                   "list_comparison_linter"          </span></span>
+<span><span class="co">#&gt;  [61] "literal_coercion_linter"          "matrix_apply_linter"             </span></span>
+<span><span class="co">#&gt;  [63] "missing_argument_linter"          "missing_package_linter"          </span></span>
+<span><span class="co">#&gt;  [65] "namespace_linter"                 "nested_ifelse_linter"            </span></span>
+<span><span class="co">#&gt;  [67] "nested_pipe_linter"               "nonportable_path_linter"         </span></span>
+<span><span class="co">#&gt;  [69] "nrow_subset_linter"               "numeric_leading_zero_linter"     </span></span>
+<span><span class="co">#&gt;  [71] "nzchar_linter"                    "object_length_linter"            </span></span>
+<span><span class="co">#&gt;  [73] "object_name_linter"               "object_overwrite_linter"         </span></span>
+<span><span class="co">#&gt;  [75] "object_usage_linter"              "one_call_pipe_linter"            </span></span>
+<span><span class="co">#&gt;  [77] "outer_negation_linter"            "package_hooks_linter"            </span></span>
+<span><span class="co">#&gt;  [79] "paren_body_linter"                "paste_linter"                    </span></span>
+<span><span class="co">#&gt;  [81] "pipe_call_linter"                 "pipe_consistency_linter"         </span></span>
+<span><span class="co">#&gt;  [83] "pipe_continuation_linter"         "pipe_return_linter"              </span></span>
+<span><span class="co">#&gt;  [85] "print_linter"                     "quotes_linter"                   </span></span>
+<span><span class="co">#&gt;  [87] "redundant_equals_linter"          "redundant_ifelse_linter"         </span></span>
+<span><span class="co">#&gt;  [89] "regex_subset_linter"              "rep_len_linter"                  </span></span>
+<span><span class="co">#&gt;  [91] "repeat_linter"                    "return_linter"                   </span></span>
+<span><span class="co">#&gt;  [93] "routine_registration_linter"      "sample_int_linter"               </span></span>
+<span><span class="co">#&gt;  [95] "scalar_in_linter"                 "semicolon_linter"                </span></span>
+<span><span class="co">#&gt;  [97] "seq_linter"                       "sort_linter"                     </span></span>
+<span><span class="co">#&gt;  [99] "spaces_inside_linter"             "spaces_left_parentheses_linter"  </span></span>
+<span><span class="co">#&gt; [101] "sprintf_linter"                   "stopifnot_all_linter"            </span></span>
+<span><span class="co">#&gt; [103] "string_boundary_linter"           "strings_as_factors_linter"       </span></span>
+<span><span class="co">#&gt; [105] "system_file_linter"               "T_and_F_symbol_linter"           </span></span>
+<span><span class="co">#&gt; [107] "terminal_close_linter"            "testthat_skip_linter"            </span></span>
+<span><span class="co">#&gt; [109] "todo_comment_linter"              "trailing_blank_lines_linter"     </span></span>
+<span><span class="co">#&gt; [111] "trailing_whitespace_linter"       "undesirable_function_linter"     </span></span>
+<span><span class="co">#&gt; [113] "undesirable_operator_linter"      "unnecessary_concatenation_linter"</span></span>
+<span><span class="co">#&gt; [115] "unnecessary_lambda_linter"        "unnecessary_nesting_linter"      </span></span>
+<span><span class="co">#&gt; [117] "unnecessary_placeholder_linter"   "unreachable_code_linter"         </span></span>
+<span><span class="co">#&gt; [119] "unused_import_linter"             "vector_logic_linter"             </span></span>
+<span><span class="co">#&gt; [121] "which_grepl_linter"               "whitespace_linter"               </span></span>
+<span><span class="co">#&gt; [123] "yoda_test_linter"</span></span></code></pre></div>
 <p>If you want to use all available linters, you can include this in
 your <code>.lintr</code> file:</p>
 <div class="sourceCode" id="cb10"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a><span class="fu">linters</span><span class="kw">:</span><span class="at"> all_linters()</span></span></code></pre></div>

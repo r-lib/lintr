@@ -26,7 +26,7 @@ The following tags exist:
   (13 linters)
 
 - [configurable](https://lintr.r-lib.org/dev/reference/configurable_linters.md)
-  (45 linters)
+  (46 linters)
 
 - [consistency](https://lintr.r-lib.org/dev/reference/consistency_linters.md)
   (33 linters)
@@ -35,7 +35,7 @@ The following tags exist:
   (7 linters)
 
 - [default](https://lintr.r-lib.org/dev/reference/default_linters.md)
-  (27 linters)
+  (28 linters)
 
 - [efficiency](https://lintr.r-lib.org/dev/reference/efficiency_linters.md)
   (31 linters)
@@ -53,7 +53,7 @@ The following tags exist:
   (10 linters)
 
 - [readability](https://lintr.r-lib.org/dev/reference/readability_linters.md)
-  (70 linters)
+  (71 linters)
 
 - [regex](https://lintr.r-lib.org/dev/reference/regex_linters.md) (4
   linters)
@@ -61,7 +61,7 @@ The following tags exist:
 - [robustness](https://lintr.r-lib.org/dev/reference/robustness_linters.md)
   (21 linters)
 
-- [style](https://lintr.r-lib.org/dev/reference/style_linters.md) (41
+- [style](https://lintr.r-lib.org/dev/reference/style_linters.md) (42
   linters)
 
 - [tidy_design](https://lintr.r-lib.org/dev/reference/tidy_design_linters.md)
@@ -105,6 +105,9 @@ The following linters exist:
   (tags: best_practices, consistency, readability)
 
 - [`commas_linter`](https://lintr.r-lib.org/dev/reference/commas_linter.md)
+  (tags: configurable, default, readability, style)
+
+- [`comment_linter`](https://lintr.r-lib.org/dev/reference/comment_linter.md)
   (tags: configurable, default, readability, style)
 
 - [`commented_code_linter`](https://lintr.r-lib.org/dev/reference/commented_code_linter.md)

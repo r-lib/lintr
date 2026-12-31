@@ -19,6 +19,8 @@ The following linters are tagged with 'readability':
 
 - [`commas_linter`](https://lintr.r-lib.org/dev/reference/commas_linter.md)
 
+- [`comment_linter`](https://lintr.r-lib.org/dev/reference/comment_linter.md)
+
 - [`commented_code_linter`](https://lintr.r-lib.org/dev/reference/commented_code_linter.md)
 
 - [`comparison_negation_linter`](https://lintr.r-lib.org/dev/reference/comparison_negation_linter.md)
