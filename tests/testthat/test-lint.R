@@ -354,15 +354,14 @@ test_that("lint(filename, text=) works with non-existent files", {
 
 test_that("lint(filename, text=) reads long tokens from the supplied text (#3248)", {
   filename <- tempfile(fileext = ".R")
-  long_name <- strrep("a", 1200L)
-  code <- paste0("`", long_name, "` <- 1")
+  code <- paste0("`", strrep("a", 1200L), "` <- 1")
   lints <- lint(filename, text = code, linters = object_length_linter(1000L))
   expect_length(lints, 1L)
   expect_identical(basename(lints[[1L]]$filename), basename(filename))
   expect_identical(lints[[1L]]$ranges, list(c(1L, 1202L)))
 
   tmp <- withr::local_tempfile(fileext = ".R", lines = "x <- 1")
-  long_line <- paste0('y <- "', long_name, '"')
+  long_line <- paste0('y <- "', strrep("a", 1200L), '"')
   lints <- lint(tmp, text = c("x <- 1", long_line, ""), linters = line_length_linter())
   expect_length(lints, 1L)
   expect_identical(basename(lints[[1L]]$filename), basename(tmp))
