@@ -48,26 +48,28 @@ length_test_linter <- function() {
     /parent::expr
   ")
 
-  Linter(linter_level = "expression", function(source_expression) {
-    xml_calls <- source_expression$xml_find_function_calls(c("length", "nrow", "ncol", "NROW", "NCOL"))
-    bad_expr <- xml_find_all_(xml_calls, xpath)
+  get_lint_message <- function(bad_expr) {
     bad_expr <- strip_comments_from_subtree(bad_expr)
-
     matched_function <- xp_call_name(bad_expr)
     expr_parts <- vapply(
       lapply(bad_expr, xml_find_all_, "expr[2]/*[not(self::COMMENT)]"),
       xml_text,
       character(3L)
     )
-    lint_message <- sprintf(
+    sprintf(
       "Checking the %s of a logical vector is likely a mistake. Did you mean `%s(%s) %s %s`?",
       matched_function, matched_function, expr_parts[1L, ], expr_parts[2L, ], expr_parts[3L, ]
     )
+  }
+
+  Linter(linter_level = "expression", function(source_expression) {
+    xml_calls <- source_expression$xml_find_function_calls(c("length", "nrow", "ncol", "NROW", "NCOL"))
+    bad_expr <- xml_find_all_(xml_calls, xpath)
 
     xml_nodes_to_lints(
       bad_expr,
       source_expression = source_expression,
-      lint_message = lint_message,
+      lint_message = get_lint_message,
       type = "warning"
     )
   })

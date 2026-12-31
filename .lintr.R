@@ -12,7 +12,7 @@ is_error_linter <- make_linter_from_xpath(
   "Use is_error to test for an error object"
 )
 linters <- all_linters(
-  backport_linter("4.1.0", except = "%||%"),
+  backport_linter("4.1.0", except = c("%||%", "standard_package_names")),
   line_length_linter(120L),
   object_overwrite_linter(allow_names = c("line", "lines", "pipe", "symbols")),
   todo_comment_linter(

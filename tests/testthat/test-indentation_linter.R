@@ -1148,6 +1148,49 @@ test_that("assignment_as_infix works", {
   expect_no_lint(code_no_infix, no_infix_linter)
 })
 
+test_that("#line directives leave the indentation of surrounding code unchanged (#3249)", {
+  skip_unless_r(">= 4.4.0") # Earlier versions drop parse data for files containing directives.
+  linter <- indentation_linter()
+
+  expect_no_lint(
+    trim_some('
+      f <- function() {
+      #line 1 "foo.R"
+        1 + 1
+      }
+    '),
+    linter
+  )
+
+  expect_lint(
+    trim_some('
+      {
+      #line 42 "foo.R"
+      1 + 1
+      }
+    '),
+    list("Indentation", line_number = 3L, column_number = 0L, ranges = list(1L:2L)),
+    linter
+  )
+})
+
+test_that("indentation is checked for ordinary comments starting with #line (#3249)", {
+  expect_lint(
+    trim_some('
+      {
+       #line 1 "foo.R"
+      #line comment
+        1
+      }
+    '),
+    list(
+      list("Indentation", line_number = 2L, column_number = 1L),
+      list("Indentation", line_number = 3L, column_number = 0L)
+    ),
+    indentation_linter()
+  )
+})
+
 test_that("consecutive same-level lints are suppressed", {
   bad_code <- trim_some("
     ok_code <- 42

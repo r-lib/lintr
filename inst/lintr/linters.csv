@@ -106,6 +106,7 @@ strings_as_factors_linter,robustness portability
 system_file_linter,consistency readability best_practices portability
 T_and_F_symbol_linter,style readability robustness consistency best_practices default
 terminal_close_linter,best_practices robustness
+testthat_skip_linter,package_development best_practices readability pkg_testthat portability
 todo_comment_linter,style configurable
 trailing_blank_lines_linter,style default
 trailing_whitespace_linter,style default configurable

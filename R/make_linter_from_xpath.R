@@ -69,6 +69,9 @@ make_linter_from_function_xpath <- function(function_names,
   function() {
     Linter(linter_level = level, function(source_expression) {
       call_xml <- source_expression$xml_find_function_calls(function_names)
+      if (length(call_xml) == 0L) {
+        return(list())
+      }
 
       expr <- xml_find_all_(call_xml, xpath)
 

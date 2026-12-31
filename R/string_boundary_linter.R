@@ -78,8 +78,26 @@ string_boundary_linter <- function(allow_grepl = FALSE) {
     ")
   }
 
-  get_regex_lint_data <- function(xml, xpath, word_boundary_is_regex = FALSE) {
+  lint_fmt_map <- list(
+    # nolint start: line_length_linter.
+    grepl = c(
+      both = "Use !is.na(x) & x == %1$s to check for an exact string match, or, if missingness is not a concern, just x == %1$s.",
+      initial = "Use !is.na(x) & startsWith(x, %1$s) to detect a fixed initial substring, or, if missingness is not a concern, just startsWith(x, %1$s).",
+      terminal = "Use !is.na(x) & endsWith(x, %1$s) to detect a fixed terminal substring, or, if missingness is not a concern, just endsWith(x, %1$s)."
+    ),
+    # nolint end: line_length_linter.
+    str_detect = c(
+      both = "Use x == %s to check for an exact string match.",
+      initial = "Use startsWith(x, %1$s) or str_starts(x, fixed(%1$s)) to detect a fixed initial substring.",
+      terminal = "Use endsWith(x, %1$s) or str_ends(x, fixed(%1$s)) to detect a fixed terminal substring."
+    )
+  )
+
+  get_regex_lints <- function(xml, xpath, regex_call, source_expression, word_boundary_is_regex = FALSE) {
     expr <- xml_find_all_(xml, xpath)
+    if (length(expr) == 0L) {
+      return(list())
+    }
     patterns <- get_r_string(expr)
     initial_anchor <- startsWith(patterns, "^")
     terminal_anchor <- grepl(R"[(?<!\\)(?:\\\\)*\$$]", patterns, perl = TRUE)
@@ -95,6 +113,9 @@ string_boundary_linter <- function(allow_grepl = FALSE) {
         expr[should_lint], sub_patterns[should_lint], call_xpath = "parent::expr/parent::expr"
       )
     }
+    if (!any(should_lint)) {
+      return(list())
+    }
     initial_anchor <- initial_anchor[should_lint]
     terminal_anchor <- terminal_anchor[should_lint]
     sub_patterns <- sub_patterns[should_lint]
@@ -106,34 +127,15 @@ string_boundary_linter <- function(allow_grepl = FALSE) {
     lint_type[initial_anchor & terminal_anchor] <- "both"
     lint_type[initial_anchor & !terminal_anchor] <- "initial"
     lint_type[!initial_anchor & terminal_anchor] <- "terminal"
-    list(
-      lint_expr = expr[should_lint],
-      lint_type = lint_type,
-      fixed_strings = fixed_strings
-    )
-  }
-
-  lint_fmt_map <- list(
-    # nolint start: line_length_linter.
-    grepl = c(
-      both = "Use !is.na(x) & x == %1$s to check for an exact string match, or, if missingness is not a concern, just x == %1$s.",
-      initial = "Use !is.na(x) & startsWith(x, %1$s) to detect a fixed initial substring, or, if missingness is not a concern, just startsWith(x, %1$s).",
-      terminal = "Use !is.na(x) & endsWith(x, %1$s) to detect a fixed terminal substring, or, if missingness is not a concern, just endsWith(x, %1$s)."
-    ),
-    # nolint end: line_length_linter.
-    str_detect = c(
-      both = "Use x == %s to check for an exact string match.",
-      initial = "Use startsWith(x, %1$s) or str_starts(x, fixed(%1$s)) to detect a fixed initial substring.",
-      terminal = "Use endsWith(x, %1$s) or str_ends(x, fixed(%1$s)) to detect a fixed terminal substring."
-    )
-  )
-  get_regex_lint_message <- function(lint_type, fixed_strings, regex_call) {
-    if (length(lint_type) == 0L) {
-      return(character())
-    }
-    paste(
+    lint_message <- paste(
       sprintf(lint_fmt_map[[regex_call]][lint_type], fixed_strings),
       "Doing so is more readable and avoids regular expression overhead."
+    )
+    xml_nodes_to_lints(
+      expr[should_lint],
+      source_expression = source_expression,
+      lint_message = lint_message,
+      type = "warning"
     )
   }
 
@@ -153,63 +155,48 @@ string_boundary_linter <- function(allow_grepl = FALSE) {
   substr_arg2_xpath <- "string(./expr[expr[1][SYMBOL_FUNCTION_CALL]]/expr[3])"
 
   Linter(linter_level = "expression", function(source_expression) {
-    lints <- list()
-
-    str_detect_lint_data <- get_regex_lint_data(
+    lints <- get_regex_lints(
       source_expression$xml_find_function_calls("str_detect"),
-      str_detect_xpath
+      str_detect_xpath,
+      "str_detect",
+      source_expression
     )
-    str_detect_lint_message <- get_regex_lint_message(
-      str_detect_lint_data$lint_type,
-      str_detect_lint_data$fixed_strings,
-      "str_detect"
-    )
-
-    lints <- c(lints, xml_nodes_to_lints(
-      str_detect_lint_data$lint_expr,
-      source_expression = source_expression,
-      lint_message = str_detect_lint_message,
-      type = "warning"
-    ))
 
     if (!allow_grepl) {
-      grepl_lint_data <- get_regex_lint_data(
-        source_expression$xml_find_function_calls("grepl"),
-        grepl_xpath,
-        word_boundary_is_regex = TRUE
+      lints <- c(
+        lints,
+        get_regex_lints(
+          source_expression$xml_find_function_calls("grepl"),
+          grepl_xpath,
+          "grepl",
+          source_expression,
+          word_boundary_is_regex = TRUE
+        )
       )
-      grepl_lint_message <- get_regex_lint_message(
-        grepl_lint_data$lint_type,
-        grepl_lint_data$fixed_strings,
-        "grepl"
-      )
-
-      lints <- c(lints, xml_nodes_to_lints(
-        grepl_lint_data$lint_expr,
-        source_expression = source_expression,
-        lint_message = grepl_lint_message,
-        type = "warning"
-      ))
     }
 
     substr_calls <- xml_find_all_(
       source_expression$xml_find_function_calls(c("substr", "substring")),
       "parent::*/parent::*"
     )
-    is_str_comparison <- xml_find_lgl_(substr_calls, string_comparison_xpath)
-    substr_calls <- strip_comments_from_subtree(substr_calls[is_str_comparison])
-    substr_expr <- xml_find_all_(substr_calls, substr_xpath)
-    substr_initial <- xml_find_chr_(substr_expr, substr_arg2_xpath) %in% c("0", "0L", "1", "1L")
-    substr_lint_message <- paste(
-      ifelse(
-        substr_initial,
-        "Use startsWith() to detect an initial substring.",
-        "Use endsWith() to detect a terminal substring."
-      ),
-      "Doing so is more readable and avoids extracting intermediate substrings before comparison."
-    )
+    if (length(substr_calls) > 0L) {
+      is_str_comparison <- xml_find_lgl_(substr_calls, string_comparison_xpath)
+      substr_calls <- strip_comments_from_subtree(substr_calls[is_str_comparison])
+      substr_expr <- xml_find_all_(substr_calls, substr_xpath)
+      if (length(substr_expr) > 0L) {
+        substr_initial <- xml_find_chr_(substr_expr, substr_arg2_xpath) %in% c("0", "0L", "1", "1L")
+        substr_lint_message <- paste(
+          ifelse(
+            substr_initial,
+            "Use startsWith() to detect an initial substring.",
+            "Use endsWith() to detect a terminal substring."
+          ),
+          "Doing so is more readable and avoids extracting intermediate substrings before comparison."
+        )
 
-    lints <- c(lints, xml_nodes_to_lints(substr_expr, source_expression, substr_lint_message, type = "warning"))
+        lints <- c(lints, xml_nodes_to_lints(substr_expr, source_expression, substr_lint_message, type = "warning"))
+      }
+    }
     lints
   })
 }

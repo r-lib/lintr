@@ -61,12 +61,19 @@ When reviewing changes, evaluate the following aspects:
 2. **Design & Helper Reuse**: Does it fit well with `{lintr}`'s architecture?
    Does it reuse core utilities listed in [`.agents/AGENTS.md`](../AGENTS.md)
    (`get_r_string()`, `xml_find_function_calls(..., keep_names = TRUE)`,
-   `xp_is_setter_call()`, `xml_find_lgl_()`) instead of ad-hoc quote stripping
-   or `nodes1 %in% nodes2` comparisons?
+   `xp_is_setter_call()`, `xml_find_lgl_()`, `unwrap_parens()`,
+   `infix_metadata`, `with_namespace_cache`) instead of ad-hoc quote stripping,
+   hand-rolled tables, or `nodes1 %in% nodes2` comparisons? When a PR works
+   around a bug in a shared helper (such as `xml2lang()`), suggest fixing the
+   shared helper independently.
 3. **Maintenance Burden & Minimality**: Is the diff as minimal as possible? Look
-   out for redundant helper assignments when conditionals can be factored
-   cleanly inside vectors (`c("strsplit", if (check_file_listing) c("dir", "list.files"))`),
-   or unused internal helpers left behind after a refactor.
+   out for `glue()` calls inside `Linter()` callbacks or per-expression helpers,
+   redundant helper assignments when conditionals can be factored cleanly inside
+   vectors (`c("strsplit", if (check_file_listing) c("dir", "list.files"))`),
+   or unused internal helpers left behind after a refactor. Do not recommend
+   repetitive per-linter `if (length(calls) == 0L) return(list())` boilerplate
+   when shared helpers (`xml_find_all_()`, lazy/function `lint_message`) already
+   handle empty nodesets.
 4. **Commit-Stack Atomicity & Hygiene (for multi-commit chains)**:
    - Does each commit in the chain do one logical thing with an accurate commit
      description, or are unrelated opportunistic refactors mixed into feature /
@@ -169,6 +176,19 @@ against an actual R session.
   attempt to construct an input that causes a failure. If no input can trigger a
   warning/error or if the underlying functions already handle the case, do not
   suggest adding defensive bloat.
+- **No Spurious Exotic-Syntax Blockers**: Do not flag backticked standard
+  function calls (`` `skip_if` ``, `` `as` ``), contrived pipes into unrelated
+  functions (`cond |> skip_if(!msg)`), string-literal function calls, or
+  patterns already handled by other linters (`x == NA`, `x == NaN`, `x == NULL`)
+  as blocking defects.
+- **Re-Verify Against the Current Diff & Parse Every Example**: Never carry
+  stale findings across PR splits or updates; re-run every claim against the
+  current PR diff, verify every R snippet parses (`parse(text = ...)`), keep
+  false positives, false negatives, and dead code in separate bullets, and
+  explain why non-obvious false positives fail.
+- **Separate Bug Fixes From Design Debates**: When a PR has both concrete bugs
+  and open design questions, surface concrete bug fixes first so design
+  trade-offs can be evaluated cleanly.
 - **Separation of Style vs. Defects**: Pure architectural observations or code
   simplification proposals must be explicitly labeled as
   suggestions/refactorings, never as bugs, risks, or defects.

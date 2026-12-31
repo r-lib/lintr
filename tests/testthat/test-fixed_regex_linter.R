@@ -501,6 +501,15 @@ test_that("'unescaped' regex can optionally be skipped", {
   expect_lint(R'{list.files(pattern = "RDS\\.csv")}', rex::rex('Use "RDS.csv" with fixed = TRUE'), linter)
 })
 
+test_that("allow_unescaped=TRUE does not lint non-static regex patterns (#3242)", {
+  linter <- fixed_regex_linter(allow_unescaped = TRUE)
+
+  expect_no_lint('grepl("^abc", x)', linter)
+  expect_no_lint('grepl("a.*b", x)', linter)
+  expect_no_lint('grepl("\\\\d+", x)', linter)
+  expect_no_lint('grepl("\\\\.csv$", x)', linter)
+})
+
 local({
   linter <- fixed_regex_linter()
   lint_msg <- "This regular expression is static"

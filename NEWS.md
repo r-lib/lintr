@@ -6,11 +6,14 @@
    + `get_source_expressions()` supports adjacent Sweave (`.Rnw`) code chunks (`<<...>>=`) without an intervening `@` documentation chunk (#2619, @MichaelChirico).
    + avoids spurious whitespace lints like `indentation_linter()` in chunks with leading prefixes/whitespace (such as `%` in `.Rtex`, `..` in `.Rrst`, and `//` in `.Rtxt`; #1043, @MichaelChirico).
    + no longer truncates backticked symbols/slots of 1000 or more characters or multiline strings of 1000 or more characters when the column difference between the last and first line equals 27, avoiding `unexpected '['` errors in linters inspecting string or symbol text (#2848, @MichaelChirico).
+   + no longer errors with "subscript out of bounds" on code containing a `#line` directive; such directives are now treated as comments (#3106, @youdie006).
 * `unnecessary_lambda_linter()` doesn't error when encountering multiple comparison-only lambdas like `\(x) x == 1` (#3116, @MichaelChirico).
 * `implicit_assignment_linter(allow_paren_print = TRUE)` correctly excludes lints for `(a <- 1)` when other true positives are _also_ present (#3117, @MichaelChirico).
 * `namespace_imports()` and the linters relying on it (e.g. `object_name_linter()`, `object_length_linter()`, `namespace_linter()`) now respect the `except=` argument of `import()` directives in `NAMESPACE`, instead of treating the excluded functions as the only imported ones (#1397, @taekop).
-* `lint(..., cache = TRUE)` now accounts for whether the input ends with a terminal newline, avoiding stale cache hits for `trailing_blank_lines_linter()` when a terminal newline is added or removed (REditorSupport/languageserver#772, @MichaelChirico).
-* `lint()` reports a syntax error for R code whose parse error has a symbol as its call, such as `x |> f`, instead of failing with `object of type 'symbol' is not subsettable` (#3038, @taekop).
+* `lint()`:
+   + with `cache = TRUE`, now accounts for whether the input ends with a terminal newline, avoiding stale cache hits for `trailing_blank_lines_linter()` when a terminal newline is added or removed (REditorSupport/languageserver#772, @MichaelChirico).
+   + reports a syntax error for R code whose parse error has a symbol as its call, such as `x |> f`, instead of failing with `object of type 'symbol' is not subsettable` (#3038, @taekop).
+   + uses the supplied `text` rather than reading `filename` from disk for long strings, long symbols, and `#line` directives (#3248, @AdrianZhaoDev).
 * `object_usage_linter()`:
    + reports the location of the offending call rather than the start of the pipeline or outer expression for call-level warnings like `unused argument` (#1936, @MichaelChirico).
    + reports the correct location for replacement function calls and backticked `` `foo<-` `` symbols rather than matching a getter or falling back to the outer expression (#2451, @MichaelChirico).
@@ -31,6 +34,7 @@
 * `get_r_string()` (and by extension `xml_find_function_calls()` in `get_source_expressions()`) now unquotes backtick-quoted symbols and slots (`SYMBOL*` and `SLOT` nodes) in addition to string constants (`STR_CONST`; #3156, @MichaelChirico).
 * `xml_find_function_calls()` (in `get_source_expressions()`) now resolves replacement function calls (e.g. `foo(x) <- y` and `x@bar(y) <- z` are indexed as `"foo<-"` and `"bar<-"`, respectively; #3157, @MichaelChirico).
 * `use_lintr()` informs rather than errors when a configuration file already exists, continuing to update `.Rbuildignore` (#3057, @MichaelChirico).
+* `xml_nodes_to_lints()` (and by extension `make_linter_from_xpath()` and `make_linter_from_function_xpath()`) accepts a function in `lint_message` that takes the matched `xml` and returns the formatted message(s) (#3265, @MichaelChirico).
 
 ### New linters
 
@@ -39,6 +43,7 @@
 * `expect_no_condition_linter()` recommends usage of `testthat::expect_no_error()`, `testthat::expect_no_warning()`, `testthat::expect_no_message()`, and `testthat::expect_no_condition()` over `expect_error(..., NA)` and similar (#1874, @MichaelChirico).
 * `expect_shape_linter()` recommends usage of `testthat::expect_shape(x, ...)` over `expect_equal(nrow(x), n)`, `expect_equal(ncol(x), n)`, and `expect_equal(dim(x), d)` (#2893, @MichaelChirico).
 * `implicit_coercion_linter()` (enabled by default in `default_linters`) blocks implicit coercion to logical in `if ()` and `while ()` conditions, such as `if (length(x))`, `if (!nchar(s))`, `if (1L)`, or `if (x %% 2)` (#1760, #3058, @MichaelChirico).
+* `testthat_skip_linter()` enforces idiomatic usage of `testthat::skip_*()` helpers over `if ()`-wrapped `test_that()`, `if (...) return()` inside `test_that()`, `if (...) skip()`, negated `skip_if(!x)` / `skip_if_not(!x)`, and manual checks replaceable by `skip_unless_r()`, `skip_if_not_installed()`, `skip_on_os()`, `skip_on_cran()`, `skip_on_ci()`, `skip_on_covr()`, or `skip_on_bioc()` (#1731, @MichaelChirico).
 
 ### Linter improvements
 
@@ -65,6 +70,7 @@
    + Better aligns with {styler} and `air` in its handling of multi-line conditional expressions (`if` and `while`) formatted with standard block indentation (#2007 and #2535, @MichaelChirico).
    + Correctly requires block indentation for multi-line calls where arguments begin on subsequent lines, even when the call terminates with `)` on the same line as the last argument (#2144, @MichaelChirico).
    + Correctly handles `$` and `@` method chains with zero-argument or multi-argument calls (#2813, @MichaelChirico).
+   + No longer flags `#line` directives in column one inside indented blocks (#3249, @wudi341).
 * `pipe_continuation_linter()` no longer flags outer pipes on the same line as a nested single-line pipeline, e.g. `x |>\n  sapply(\(xi) xi |> f() |> g()) |>\n  h()` (#2631, @MichaelChirico). Use the `nested_pipe_linter()` if linting such nested pipes is still preferable to you.
 * `commented_code_linter()` properly ignores all roxygen comments (`#'`), including those ending with a single quote like `#' foo <- '` (#1908, @MichaelChirico).
 * `undesirable_function_linter()` distinguishes setter calls like `foo(x) <- y` (which invoke `foo<-`) from getter calls `foo(x)` (#1912, @MichaelChirico). Use `undesirable_function_linter(c(foo = NA, `foo<-` = NA))` to lint both.
@@ -79,7 +85,9 @@
 * `return_linter(return_style = "explicit")` no longer flags terminal `repeat {}` loops that exit via `return()` (or another `return_functions` call) without `break` (#3044, @MichaelChirico).
 * `unnecessary_nesting_linter()` no longer recommends removing braces around `if` statements or other control-flow/function expressions inside operator chains such as `ggplot(...) + { if (x) geom_point() } + geom_smooth()`, where braces are required for operator precedence (#2852, @MichaelChirico).
 * `inner_combine_linter()` compares all additional arguments across inner calls rather than a fixed list of known argument names, avoiding false positives when downstream S3 method arguments or positional arguments differ (e.g. `c(as.Date(x, zoo = 1), as.Date(y, zoo = 2))` or `c(log(x, 4), log(y, 5))`; #2468, #2486, @MichaelChirico).
-* `fixed_regex_linter()` no longer flags patterns where a string is only part of the expression, e.g. `grepl(x@"b", y)` or `grepl(pkg::"c", y)` (#3234, @adityaruplaha).
+* `fixed_regex_linter()`:
+   + no longer flags patterns where a string is only part of the expression, e.g. `grepl(x@"b", y)` or `grepl(pkg::"c", y)` (#3234, @adityaruplaha).
+   + with `allow_unescaped = TRUE`, no longer flags regular expressions that are not actually static, such as `^abc`, `a.*b`, or `\\d+` (#3242, @arminazimi).
 * `fixed_regex_linter()` and `string_boundary_linter()` no longer treat `\\<` and `\\>` as the literal characters `<` and `>`. They are word boundaries in TRE, the default regex engine, and only literals with `perl = TRUE` or in {stringr} (#1478, @zerafachris).
 
 ### Lint accuracy fixes: removing false negatives

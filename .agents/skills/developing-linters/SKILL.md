@@ -40,6 +40,18 @@ architectural, design, and production-readiness guidelines:
   (`namespace_linter(check_exports = TRUE, check_nonexports = TRUE)`) reduces
   API complexity and documentation churn. When deprecating a linter or argument,
   use `lintr_deprecated()` (`R/deprecated.R`).
+- **Incremental scope, separation of concerns & release cadence**:
+  - Split large multi-rule linters into incremental stacked PRs, and prefer
+    declarative XPath + direct `xml_nodes_to_lints()` over R-level loop
+    scaffolding.
+  - Respect separation of concerns between linters (do not duplicate
+    `nzchar_linter()`, `undesirable_function_linter()`, or
+    `whitespace_linter()` checks inside another linter) and EAFP idioms
+    (`tryCatch()` runtime recovery vs. `try()`).
+  - Keep minor releases free of breaking changes and defer umbrella linter
+    consolidations (such as `numeric_literal_linter()`) to major releases.
+    `default_linters` aligns weakly with the Tidyverse style guide: rules not
+    in the guide default to off, while exclusion comments remain linted.
 
 ## 2. Helper Functions, Readability, & Safe Fallbacks
 
@@ -69,28 +81,45 @@ architectural, design, and production-readiness guidelines:
   early-return guards (`if (!identical(a1, a2)) return(FALSE)` followed by
   `identical(b1, b2)`) rather than allocating temporary lists via
   `identical(list(a1, b1), list(a2, b2))`.
-- **Minimalist return types for linter helpers**: Helper functions that format
-  linter messages (e.g., `get_seq_lint_message(seq_expr)`) should return a
-  crisp, simple character vector of messages (`character()`), rather than
-  leaking internal multi-column data structures back to the main linter
-  callback. Keeping helper return types minimal keeps the linter body clean
-  (`lint_message <- get_seq_lint_message(seq_expr); xml_nodes_to_lints(seq_expr, source_expression, lint_message, type = "warning")`)
-  and keeps PR diffs compact.
+- **Minimalist return types & lazy `lint_message` evaluation**: Helper functions
+  that format linter messages (e.g., `get_seq_lint_message(seq_expr)`) should
+  return a crisp, simple character vector of messages (`character()`), rather
+  than leaking internal multi-column data structures back to the main linter
+  callback. Because `xml_nodes_to_lints()` evaluates `lint_message` lazily (only
+  when `length(xml) > 0L`) and accepts a function taking `xml`, pass dynamic
+  messages directly as the `lint_message =` argument — either a concise inline
+  expression for trivial cases or a factory-scoped helper function
+  (`xml_nodes_to_lints(seq_expr, source_expression, get_seq_lint_message, type = "warning")`)
+  — rather than computing messages eagerly into a local variable or nesting
+  large `{ ... }` blocks inside `xml_nodes_to_lints()` arguments.
 - **Encapsulate empty-state and precondition checks inside helpers**: Place
   domain 0-length or type guards directly at the top of helper functions
-  (`if (length(seq_expr) == 0L) return(character())`,
+  (`if (length(expr) == 0L) return(expr)`,
   `if (!is.function(fun)) return(FALSE)`) rather than polluting the main linter
-  body with wrapper checks at every call site.
+  body with wrapper checks at every call site (lazy `lint_message` helpers
+  invoked via `xml_nodes_to_lints()` do not need a `length(xml) == 0L` guard).
 - **Namespace-aware string formatting in helpers**: When stripping parentheses
   or formatting extracted function calls (e.g., converting `length(x)` ->
   `length(...)` but preserving 0-argument calls like `n()`), always ensure
   exclusions are namespace-aware (`!grepl("(^|::)n\\(\\)", funcalls)` or
   `!funcalls %in% c("n()", "dplyr::n()")`). Checking `funcalls != "n()"` naively
   fails when passed namespace-prefixed calls like `dplyr::n()`.
-- **Early returns on domain empty states**: Check for domain empty states early
-  and exit (`if (nrow(ns_imports) == 0L) return(lints)` or
-  `if (nrow(lint_line_df) == 0L) return(list())`) rather than executing checks
-  over empty data structures.
+- **Early returns on expensive domain work (not routine empty nodesets)**:
+  Check for domain empty states before expensive non-trivial work
+  (`if (nrow(ns_imports) == 0L) return(lints)` or `glue()`/regex work inside
+  shared helpers). Do **not** add repetitive per-linter
+  `if (length(calls) == 0L) return(list())` guards when shared helpers
+  (`xml_find_all_()` and lazy/function `lint_message` in `xml_nodes_to_lints()`)
+  already handle empty nodesets, and do not trade readability for marginal
+  micro-optimizations.
+- **Hoist `glue()` out of `Linter()` callbacks and per-expression helpers**:
+  Precompute static XPaths in the linter factory. Calling `glue()` at
+  expression level causes severe slowdowns (e.g., 2.7x in #3240, fixed across
+  the codebase in #3250).
+- **Fix shared helpers independently**: When a linter encounters a bug in a
+  shared internal helper (such as `xml2lang()` in #3257/#3258) or upstream
+  package (`{xml2}`), fix the helper independently rather than papering over it
+  with `tryCatch()` or bespoke replacements.
 - **Avoid distracting checks for 0-line files**: Do not recommend or implement
   defensive guards for truly empty zero-line files
   (`if (length(source_expression$file_lines) == 0L)`). Encountering a 0-line
@@ -117,8 +146,11 @@ architectural, design, and production-readiness guidelines:
   is to provide a helpful, actionable cue when a user receives a lint result in
   their IDE or CI. Avoid introducing distinct message classes if the information
   conveyed to the user does not meaningfully differ, as extra message complexity
-  adds maintenance overhead without practical user value. Use distinct messages
-  whenever doing so provides significantly clearer guidance to the user.
+  adds maintenance overhead without practical user value, and avoid
+  over-prescriptive wording when multiple fixes are valid (e.g., do not mandate
+  `skip_if()` only "inside `test_that()`" when file-level `skip_if()` is also
+  valid). Use distinct messages whenever doing so provides significantly clearer
+  guidance to the user.
 
 ## 3. Minimal Diffs & Logical Execution Order
 
@@ -158,7 +190,11 @@ architectural, design, and production-readiness guidelines:
   predicates (`expr[1][not(expr/SYMBOL_PACKAGE) or expr/SYMBOL_PACKAGE[text() = 'base']]`)
   merely to guard against hypothetical third-party packages masking base
   functions. Reserve explicit namespace guards for cases where package masking
-  is a known, realistic scenario in the R ecosystem.
+  is a known, realistic scenario in the R ecosystem. Likewise, do not
+  overcomplicate linters to handle backticked standard function calls
+  (`` `as` ``, `` `skip_if` ``) or speculative
+  `quote()`/`bquote()`/`expression()`/`substitute()` barriers not seen in
+  practice.
 
 ## 5. Simple & Idiomatic AST and Condition Checks
 
@@ -249,12 +285,15 @@ boundary structures:
 
 ## 10. Direct Documentation Workflow & `roxygen2` Example Style
 
-- **Crisp parameter and linter descriptions**: Keep `@description` and `@param`
-  documentation concise and conceptual. If a linter checks a family of
+- **Crisp parameter and linter descriptions**: Keep `@description`, `@param`,
+  and `@details` concise and conceptual. If a linter checks a family of
   spiritually equivalent expressions (e.g., `1:length(...)`, `seq(1, n)`,
   `seq(10, 1)`, `nrow(x):1`), summarize the intent at a high level
   (`This linter checks for expressions like \code{1:length(...)} (and many other spiritually equivalent variations) which are a common source of bugs...`)
-  rather than enumerating every syntax permutation in `@description`.
+  rather than enumerating every syntax permutation or long built-in function
+  lists. Omit internal implementation guarantees (such as lazy evaluation
+  mechanics), obvious `= NULL` opt-out sentences, and non-essential upstream
+  version parentheticals.
 - **Roxygen example structure (`@examples`)**: Adhere strictly to `lintr`'s
   standard roxygen examples layout:
   1. **Section division (`# will produce lints` and `# okay`)**: Partition

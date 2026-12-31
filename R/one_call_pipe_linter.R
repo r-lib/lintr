@@ -78,12 +78,13 @@ one_call_pipe_linter <- function() {
     xml <- source_expression$xml_parsed_content
 
     bad_expr <- xml_find_all_(xml, xpath)
-    pipe <- xml_find_chr_(bad_expr, "string(SPECIAL | PIPE)")
 
     xml_nodes_to_lints(
       bad_expr,
       source_expression = source_expression,
-      lint_message = paste0("Avoid pipe ", pipe, " for expressions with only a single call."),
+      lint_message = paste0(
+        "Avoid pipe ", xml_find_chr_(bad_expr, "string(SPECIAL | PIPE)"), " for expressions with only a single call."
+      ),
       type = "warning"
     )
   })
