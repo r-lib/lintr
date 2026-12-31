@@ -10,6 +10,10 @@
 #'   compatibility, use `nzchar(x, keepNA = TRUE)`. If the input is known to be
 #'   complete (no missing entries), this argument can be dropped for conciseness.
 #'
+#' Similarly, `!all(nzchar(x))` is more efficient than `"" %in% x`. Here, the
+#'   default `keepNA` is already strictly compatible, since neither expression
+#'   treats missing strings as empty.
+#'
 #' @examples
 #' # will produce lints
 #' lint(
@@ -22,6 +26,11 @@
 #'   linters = nzchar_linter()
 #' )
 #'
+#' lint(
+#'   text = "'' %in% x",
+#'   linters = nzchar_linter()
+#' )
+#'
 #' # okay
 #' lint(
 #'   text = "x[!nzchar(x, keepNA = TRUE)]",
@@ -30,6 +39,11 @@
 #'
 #' lint(
 #'   text = "x[nzchar(x, keepNA = TRUE)]",
+#'   linters = nzchar_linter()
+#' )
+#'
+#' lint(
+#'   text = "!all(nzchar(x))",
 #'   linters = nzchar_linter()
 #' )
 #'
@@ -102,6 +116,20 @@ nzchar_linter <- function() {
     LT = "nchar(x) < 0 is always false, maybe you want !nzchar(x)? "
   )
 
+  # only "" %in% x: x %in% "" is vectorized over x, so all() doesn't apply
+  in_xpath <- "
+  //SPECIAL[text() = '%in%']
+    /parent::expr[expr[1]/STR_CONST[string-length(text()) = 2]]
+  "
+
+  # don't mention keepNA= here: "" %in% NA is FALSE, as is !all(nzchar(NA)),
+  #   whereas !all(nzchar(NA, keepNA = TRUE)) is NA.
+  in_msg <- paste(
+    'Use !all(nzchar(x)) instead of "" %in% x.',
+    "Note that unlike nzchar(), %in% coerces to character,",
+    "so you'll have to use as.character() if x is a factor."
+  )
+
   keepna_note <- paste(
     "Whenever missing data is possible,",
     "please take care to use nzchar(., keepNA = TRUE);",
@@ -156,6 +184,14 @@ nzchar_linter <- function() {
       type = "warning"
     )
 
-    c(comparison_lints, nchar_lints)
+    in_expr <- xml_find_all_(xml, in_xpath)
+    in_lints <- xml_nodes_to_lints(
+      in_expr,
+      source_expression = source_expression,
+      lint_message = in_msg,
+      type = "warning"
+    )
+
+    c(comparison_lints, nchar_lints, in_lints)
   })
 }

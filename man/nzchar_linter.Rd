@@ -17,6 +17,10 @@ missing strings. \code{nzchar(NA_character_)} is \code{TRUE}, while \code{NA_cha
 and \code{nchar(NA_character_) == 0} are both \code{NA}. Therefore, for strict
 compatibility, use \code{nzchar(x, keepNA = TRUE)}. If the input is known to be
 complete (no missing entries), this argument can be dropped for conciseness.
+
+Similarly, \code{!all(nzchar(x))} is more efficient than \code{"" \%in\% x}. Here, the
+default \code{keepNA} is already strictly compatible, since neither expression
+treats missing strings as empty.
 }
 \examples{
 # will produce lints
@@ -30,6 +34,11 @@ lint(
   linters = nzchar_linter()
 )
 
+lint(
+  text = "'' \%in\% x",
+  linters = nzchar_linter()
+)
+
 # okay
 lint(
   text = "x[!nzchar(x, keepNA = TRUE)]",
@@ -38,6 +47,11 @@ lint(
 
 lint(
   text = "x[nzchar(x, keepNA = TRUE)]",
+  linters = nzchar_linter()
+)
+
+lint(
+  text = "!all(nzchar(x))",
   linters = nzchar_linter()
 )
 
