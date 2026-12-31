@@ -18,6 +18,13 @@ or inside \code{test_that()}) so skipped tests are tracked and reported by
 \item Prefer \code{skip_if()} and \code{skip_if_not()} over \code{if (...) skip(...)}.
 \item Prefer \code{skip_if_not(x)} over \code{skip_if(!x)} and \code{skip_if(x)} over
 \code{skip_if_not(!x)}.
+\item Prefer dedicated \code{{testthat}} helpers over manual condition checks:
+\itemize{
+\item \code{\link[testthat:skip_unless_r]{testthat::skip_unless_r()}} instead of checking \code{\link[=getRversion]{getRversion()}} /
+\code{\link{R.version}} or calling \code{skip_if_not_installed()} on a base R package
+\item \code{\link[testthat:skip_if_not_installed]{testthat::skip_if_not_installed()}} instead of checking
+\code{\link[=requireNamespace]{requireNamespace()}} or \code{\link[utils:packageVersion]{utils::packageVersion()}}
+}
 }
 }
 \examples{
@@ -42,6 +49,16 @@ lint(
   linters = testthat_skip_linter()
 )
 
+lint(
+  text = 'skip_if(getRversion() < "4.1.0")',
+  linters = testthat_skip_linter()
+)
+
+lint(
+  text = 'skip_if_not(requireNamespace("pkg", quietly = TRUE))',
+  linters = testthat_skip_linter()
+)
+
 # okay
 lint(
   text = 'test_that("my test", { skip_if_not(cond); expect_true(TRUE) })',
@@ -60,6 +77,16 @@ lint(
 
 lint(
   text = 'skip_if_not(is_ready)',
+  linters = testthat_skip_linter()
+)
+
+lint(
+  text = 'skip_unless_r(">= 4.1.0")',
+  linters = testthat_skip_linter()
+)
+
+lint(
+  text = 'skip_if_not_installed("pkg")',
   linters = testthat_skip_linter()
 )
 
