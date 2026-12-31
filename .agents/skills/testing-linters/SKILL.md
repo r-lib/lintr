@@ -151,12 +151,20 @@ following testing conventions and production-readiness standards:
   (`list("nrow = n.*expect_equal", line_number = 2L)` vs
   `list("dim = d.*expect_identical", line_number = 3L)`), and include newly
   added syntactic variants in the vectorized block.
-- **Exhaustive range and column highlighting assertions across syntax variants**:
-  When testing lint highlighting, column numbers, or range bounds
-  (`ranges = list(c(start, end))`), include explicit `column_number` and
-  `ranges` assertions across all syntax variations supported by the linter (base
-  R expressions, `nrow()`, `dplyr::n_distinct()` / `n()`, `data.table`
-  `uniqueN()` / `.N`, `any(duplicated())`, etc.).
+- **Selective lint metadata assertions**: Do not over-encode `line_number`,
+  `column_number`, and `ranges` on every assertion. Restrict metadata checks to
+  a few representative or crucial cases per test file (such as nested
+  expressions where highlighting span matters and
+  `test_that("lints vectorize", ...)`), and omit `line_number = 1L` on
+  single-line snippets.
+- **Keep test message assertions concise and prefer `# nolint next:`**: Trim
+  boilerplate trailing message text in `expect_lint()` patterns (and use
+  `# nolint next:` with inline `rex::rex(...)` if still needed) rather than
+  adding trailing `# nolint: line_length_linter.` suppressions.
+- **Unique `linter` bindings and authentic domain examples**: Avoid reassigning
+  the variable name `linter` inside a single `test_that()` block (use distinct
+  names or separate blocks), and use authentic domain inputs (e.g., real S4
+  class names in `as()` rather than `'numeric'`).
 - **Exact regexes & punctuation precision**: Ensure check regexes do not contain
   accidental trailing punctuation or stray characters.
 - **Deduplicate `lint_msg` helper functions**: When a custom message helper
@@ -269,6 +277,10 @@ following testing conventions and production-readiness standards:
 - **R version availability guards**: When testing functions or S3 generics added
   or changed in a specific R version (e.g., `%*%` becoming an S3 generic in R
   4.3.0), guard with `skip_if_not_r_version("<x.y.z>")`.
+- **Test shared helpers across all consuming linters**: When modifying a shared
+  XPath or helper (such as `has_word_boundary()`), add regression tests for
+  every linter that relies on it (e.g., `string_boundary_linter()` alongside
+  `fixed_regex_linter()`).
 
 ## 9. Failing Regression Tests for Reported Bugs & Review Findings
 
