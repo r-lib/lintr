@@ -27,8 +27,9 @@ For \code{make_linter_from_function_xpath()}, the XPath is relative to the \code
 See \code{\link[xmlparsedata:xml_parse_data]{xmlparsedata::xml_parse_data()}} and \code{\link[=get_source_expressions]{get_source_expressions()}}.}
 
 \item{lint_message}{The message to be included as the \code{message}
-to the \code{Lint} object. If \code{lint_message} is a character vector the same length as \code{xml},
-the \code{i}-th lint will be given the \code{i}-th message.}
+to the \code{Lint} object. Either a character vector (of length 1 or the same length as \code{xml},
+in which case the \code{i}-th lint will be given the \code{i}-th message) or a function taking \code{xml}
+and returning such a character vector.}
 
 \item{type}{type of lint.}
 

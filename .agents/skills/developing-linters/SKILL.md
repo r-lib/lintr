@@ -69,18 +69,23 @@ architectural, design, and production-readiness guidelines:
   early-return guards (`if (!identical(a1, a2)) return(FALSE)` followed by
   `identical(b1, b2)`) rather than allocating temporary lists via
   `identical(list(a1, b1), list(a2, b2))`.
-- **Minimalist return types for linter helpers**: Helper functions that format
-  linter messages (e.g., `get_seq_lint_message(seq_expr)`) should return a
-  crisp, simple character vector of messages (`character()`), rather than
-  leaking internal multi-column data structures back to the main linter
-  callback. Keeping helper return types minimal keeps the linter body clean
-  (`lint_message <- get_seq_lint_message(seq_expr); xml_nodes_to_lints(seq_expr, source_expression, lint_message, type = "warning")`)
-  and keeps PR diffs compact.
+- **Minimalist return types & lazy `lint_message` evaluation**: Helper functions
+  that format linter messages (e.g., `get_seq_lint_message(seq_expr)`) should
+  return a crisp, simple character vector of messages (`character()`), rather
+  than leaking internal multi-column data structures back to the main linter
+  callback. Because `xml_nodes_to_lints()` evaluates `lint_message` lazily (only
+  when `length(xml) > 0L`) and accepts a function taking `xml`, pass dynamic
+  messages directly as the `lint_message =` argument — either a concise inline
+  expression for trivial cases or a factory-scoped helper function
+  (`xml_nodes_to_lints(seq_expr, source_expression, get_seq_lint_message, type = "warning")`)
+  — rather than computing messages eagerly into a local variable or nesting
+  large `{ ... }` blocks inside `xml_nodes_to_lints()` arguments.
 - **Encapsulate empty-state and precondition checks inside helpers**: Place
   domain 0-length or type guards directly at the top of helper functions
-  (`if (length(seq_expr) == 0L) return(character())`,
+  (`if (length(expr) == 0L) return(expr)`,
   `if (!is.function(fun)) return(FALSE)`) rather than polluting the main linter
-  body with wrapper checks at every call site.
+  body with wrapper checks at every call site (lazy `lint_message` helpers
+  invoked via `xml_nodes_to_lints()` do not need a `length(xml) == 0L` guard).
 - **Namespace-aware string formatting in helpers**: When stripping parentheses
   or formatting extracted function calls (e.g., converting `length(x)` ->
   `length(...)` but preserving 0-argument calls like `n()`), always ensure

@@ -30,13 +30,14 @@ pipe_call_linter <- function() {
     xml <- source_expression$xml_parsed_content
 
     bad_expr <- xml_find_all_(xml, xpath)
-    pipe <- xml_find_chr_(bad_expr, "string(preceding-sibling::SPECIAL[1])")
 
     xml_nodes_to_lints(
       bad_expr,
       source_expression = source_expression,
-      lint_message =
-        sprintf("Use explicit calls in magrittr pipes, i.e., `a %1$s foo` should be `a %1$s foo()`.", pipe),
+      lint_message = sprintf(
+        "Use explicit calls in magrittr pipes, i.e., `a %1$s foo` should be `a %1$s foo()`.",
+        xml_find_chr_(bad_expr, "string(preceding-sibling::SPECIAL[1])")
+      ),
       type = "warning"
     )
   })

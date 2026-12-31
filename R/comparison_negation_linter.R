@@ -60,11 +60,7 @@ comparison_negation_linter <- function() {
     ]
   ")
 
-  Linter(linter_level = "expression", function(source_expression) {
-    xml <- source_expression$xml_parsed_content
-
-    bad_expr <- xml_find_all_(xml, xpath)
-
+  get_lint_message <- function(bad_expr) {
     comparator_node <- xml_find_first_(bad_expr, "expr/expr/*[not(self::COMMENT)][2]")
     comparator_name <- xml_name_(comparator_node)
 
@@ -76,11 +72,18 @@ comparison_negation_linter <- function() {
 
     comparator_text <- xml_text(comparator_node)
     inverse <- comparator_inverses[comparator_name]
+    paste("Use x", inverse, "y, not !(x", comparator_text, "y).")
+  }
+
+  Linter(linter_level = "expression", function(source_expression) {
+    xml <- source_expression$xml_parsed_content
+
+    bad_expr <- xml_find_all_(xml, xpath)
 
     xml_nodes_to_lints(
       bad_expr,
       source_expression = source_expression,
-      lint_message = paste("Use x", inverse, "y, not !(x", comparator_text, "y)."),
+      lint_message = get_lint_message,
       type = "warning"
     )
   })

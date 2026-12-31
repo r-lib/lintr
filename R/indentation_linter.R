@@ -274,6 +274,10 @@ indentation_linter <- function(indent = 2L, hanging_indent_style = c("tidy", "al
       line_metadata$hanging_cols[to_indent] <- if (is_paren_block[ii]) col2s[ii] else 0L
     }
 
+    # R only recognizes #line directives in column one.
+    directive_lines <- attr(source_expression$full_parsed_content, "line_directives", exact = TRUE)
+    line_metadata$expected_level[directive_lines] <- 0L
+
     # Only lint non-empty lines if the indentation level doesn't match.
     line_metadata$is_bad <- find_bad_lines(line_metadata)
 

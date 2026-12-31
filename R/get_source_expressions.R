@@ -576,7 +576,7 @@ get_source_expression <- function(source_expression, error = identity) {
   }
 
   source_expression$parsed_content <- parsed_content
-  fix_token_text(fix_tab_indentations(source_expression), source_expression$lines)
+  fix_line_directives(fix_token_text(fix_tab_indentations(source_expression), source_expression$lines))
 }
 
 maybe_append_expression_xml <- function(expressions, xml_parsed_content) {
@@ -681,6 +681,48 @@ top_level_expressions <- function(pc) {
     return(integer(0L))
   }
   which(pc$parent <= 0L)
+}
+
+# `#line` directives are parser directives, not expressions, so treat them as comments.
+fix_line_directives <- function(pc) {
+  is_directive <- pc$token == "LINE_DIRECTIVE"
+  if (!any(is_directive)) {
+    return(pc)
+  }
+  pc <- fix_line_directive_parents(pc)
+  attr(pc, "line_directives") <- pc$line1[is_directive]
+  pc$token[is_directive] <- "COMMENT"
+  pc
+}
+
+# Before r90434 (PR#19137), R does not treat LINE_DIRECTIVE as comment-like when assigning parents.
+#   A directive nested in a block is left an orphan (parent 0), and a comment whose next token is a
+#   directive is bound to that directive (parent -<directive id>). Before r91175 (PR#19439), the
+#   statements before and after a directive in a block can be left orphans, too. Either way a
+#   positionally nested node is reported with parent <= 0, so top_level_expressions() counts it while
+#   xmlparsedata::xml_parse_data(), which nests by source position, emits no matching /exprlist/*
+#   node, and zipping the two errors (#3106).
+# TODO(R>=4.7.0): remove this
+fix_line_directive_parents <- function(pc) {
+  # Encode positions as xml_parse_data() does, so the parent assigned here always agrees with where
+  #   the node actually lands in the XML. As doubles, since large files overflow integers.
+  max_col <- max(pc$col1, pc$col2) + 1.0
+  node_start <- pc$line1 * max_col + pc$col1
+  node_end <- pc$line2 * max_col + pc$col2
+  node_size <- node_end - node_start
+
+  orphans <- top_level_expressions(pc)
+  orphans <- orphans[order(node_start[orphans], -node_end[orphans])]
+  # true top-level nodes don't overlap, so an orphan is nested if a preceding one reaches its end
+  is_nested <- node_end[orphans] <= c(0.0, cummax(node_end[orphans])[-length(orphans)])
+  for (ii in orphans[is_nested]) {
+    encloses <- which(
+      !pc$terminal & node_start <= node_start[ii] & node_end >= node_end[ii] & node_size > node_size[ii]
+    )
+    # innermost enclosing node, i.e. the one spanning the fewest characters
+    pc$parent[ii] <- pc$id[encloses[which.min(node_size[encloses])]]
+  }
+  pc
 }
 
 # workaround for bad parse data bug for octal escapes

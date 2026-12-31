@@ -155,6 +155,61 @@ test_that("it doesn't produce invalid lints", {
   expect_identical(lints3[["ranges"]], list(c(1L, nchar(code))))
 })
 
+test_that("lint_message can be a function and is evaluated lazily", {
+  code <- "before   %+%   after"
+  tmpfile <- withr::local_tempfile(lines = code)
+  expr <- get_source_expressions(tmpfile)$expressions[[2L]]
+  xml <- expr$full_xml_parsed_content
+
+  empty_xml <- xml2::xml_find_all(xml, "//DOES-NOT-EXIST")
+  expect_identical(
+    xml_nodes_to_lints(empty_xml, expr, lint_message = cli::cli_abort("should not be evaluated")),
+    list()
+  )
+  expect_identical(
+    xml_nodes_to_lints(empty_xml, expr, lint_message = \(x) cli::cli_abort("should not be called")),
+    list()
+  )
+
+  # Vectorized function called once on an xml_nodeset
+  call_state <- new.env(parent = emptyenv())
+  call_state$n <- 0L
+  ll_fn <- xml_nodes_to_lints(
+    xml = xml2::xml_find_all(xml, "//SYMBOL"),
+    source_expression = expr,
+    lint_message = function(x) {
+      call_state$n <- call_state$n + 1L
+      sprintf("symbol: %s", xml2::xml_text(x))
+    }
+  )
+  expect_identical(call_state$n, 1L)
+  expect_identical(ll_fn[[1L]]$message, "symbol: before")
+  expect_identical(ll_fn[[2L]]$message, "symbol: after")
+
+  # Function returning a single recycled message for an xml_nodeset
+  ll_scalar <- xml_nodes_to_lints(
+    xml = xml2::xml_find_all(xml, "//SYMBOL"),
+    source_expression = expr,
+    lint_message = \(x) sprintf("%d symbols", length(x))
+  )
+  expect_identical(ll_scalar[[1L]]$message, "2 symbols")
+  expect_identical(ll_scalar[[2L]]$message, "2 symbols")
+
+  # Single xml_node
+  node <- xml2::xml_find_first(xml, "//SPECIAL")
+  l_node <- xml_nodes_to_lints(
+    xml = node,
+    source_expression = expr,
+    lint_message = \(x) sprintf("op: %s", xml2::xml_text(x))
+  )
+  expect_identical(l_node$message, "op: %+%")
+})
+
 test_that("erroneous input errors", {
   expect_error(xml_nodes_to_lints(1L), "Expected an <xml_nodeset>", fixed = TRUE)
+  expect_error(
+    xml_nodes_to_lints(1L, lint_message = \(x) cli::cli_abort("should not be called")),
+    "Expected an <xml_nodeset>",
+    fixed = TRUE
+  )
 })

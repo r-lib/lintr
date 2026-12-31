@@ -288,11 +288,13 @@ paste_linter <- function(allow_empty_sep = FALSE,
     paste_strrep_expr <- xml_find_all_(both_calls, paste_strrep_xpath)
     collapse_arg <- get_r_string(paste_strrep_expr, "SYMBOL_SUB/following-sibling::expr[1]/STR_CONST")
     paste_strrep_expr <- paste_strrep_expr[!nzchar(collapse_arg)]
-    paste_call <- xp_call_name(paste_strrep_expr)
     paste_strrep_lints <- xml_nodes_to_lints(
       paste_strrep_expr,
       source_expression = source_expression,
-      lint_message = sprintf('strrep(x, times) is better than %s(rep(x, times), collapse = "").', paste_call),
+      lint_message = sprintf(
+        'strrep(x, times) is better than %s(rep(x, times), collapse = "").',
+        xp_call_name(paste_strrep_expr)
+      ),
       type = "warning"
     )
 
