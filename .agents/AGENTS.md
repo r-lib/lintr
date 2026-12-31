@@ -89,16 +89,21 @@ ad-hoc string or XML manipulation:
   backtick-quoted `SYMBOL`, `SYMBOL_SUB`, `SYMBOL_FORMALS`,
   `SYMBOL_FUNCTION_CALL`, and `SLOT`. Never write manual `gsub("^`|`$", ...)`,
   `strip_quotes()`, or custom unquoting tables.
-- **`source_expression$xml_find_function_calls(function_names, keep_names = ...)` (`R/get_source_expressions.R`)**:
+- **`source_expression$xml_find_function_calls(function_names, keep_names = ...)` (`R/source_utils.R`)**:
   Returns pre-cached `//SYMBOL_FUNCTION_CALL/parent::expr` nodes.
   - Pass `keep_names = TRUE` when matching dynamic or user-supplied function
-    names not pre-listed in `R/get_source_expressions.R`.
+    names not pre-listed in `R/source_utils.R`.
   - The cache automatically resolves replacement/setter calls (`foo(x) <- 1` and
     `x |> foo() <- 1` are indexed under `"foo<-"`) and unquotes backticked or
     string-literal function calls.
-- **`xp_is_setter_call()` (`R/xpath_utils.R`) & `xml_find_lgl_()` (`R/xml_Wrapper.R`)**:
+- **`xp_is_setter_call()` (`R/xp_utils.R`), `xml_find_lgl_()` & `unwrap_parens()` (`R/xml_utils.R`)**:
   Use `xp_is_setter_call()` in XPath or `xml_find_lgl_()` to test node
-  predicates. Never compare `xml2` nodesets using `nodes1 %in% nodes2`.
+  predicates, and `unwrap_parens()` to strip enclosing parentheses. Never
+  compare `xml2` nodesets using `nodes1 %in% nodes2`.
+- **Shared tables & namespace caching (`R/shared_constants.R`, `R/object_overwrite_linter.R`)**:
+  Reuse `infix_metadata` for infix token/operator metadata and factory-time
+  namespace caching (`with_namespace_cache` / `object_overwrite_linter()`)
+  instead of repeating namespace lookups per expression.
 
 ---
 
@@ -131,10 +136,12 @@ ad-hoc string or XML manipulation:
 - **Formatting names**:
   Wrap R package names in braces (`{styler}`, `{cli}`, `{xml2}`) and non-R CLI
   tools or external programs in backticks (`` `air` ``, never `{air}`).
-- **Migration guidance**:
+- **Migration guidance & conciseness**:
   When changing default behavior or linter scope, include a concise sentence
   showing users how to opt in/out or migrate (e.g.,
   ```Use ``undesirable_function_linter(c(foo = NA, `foo<-` = NA))`` to lint both```).
+  Omit obvious opt-out sentences (`Set foo_linter = NULL in .lintr`) and
+  internal implementation details (such as lazy evaluation mechanics).
 
 ---
 

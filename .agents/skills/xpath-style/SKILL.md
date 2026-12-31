@@ -40,11 +40,13 @@ performance guidelines:
 
 ## 2. Modular Composition (`glue::glue()`) & Helper Utilities
 
-- **Decompose complex queries into modular variables**: Avoid large, monolithic
-  XPath strings. Break distinct node criteria, structural targets, and
-  sub-conditions into well-named variables (`expr_after_control`,
-  `terminal_call_cond`, `unreachable_expr_cond_ws`) and synthesize the complete
-  expression cleanly using `glue()`.
+- **Decompose complex queries into modular variables (and hoist `glue()`)**:
+  Avoid large, monolithic XPath strings. Break distinct node criteria,
+  structural targets, and sub-conditions into well-named variables
+  (`expr_after_control`, `terminal_call_cond`, `unreachable_expr_cond_ws`) and
+  synthesize the complete expression cleanly using `glue()` inside the linter
+  factory. Never call `glue()` inside `Linter()` callbacks or per-expression
+  helpers.
 - **Parenthesize compound expressions prior to unions or depth traversing**:
   When combining complex branches via union (`|`) or traversing deeper via
   `//expr[...]` or `/following-sibling::*`, wrap individual sub-expressions
@@ -183,12 +185,18 @@ performance guidelines:
   `vapply(nodes, \(node) length(xml_find_all_(node, xpath)), integer(1L))`.
   Always cast to `as.integer()`. Never use
   `as.integer(xml_find_chr_(..., "string(count(...))"))`.
-- **Precise preceding-sibling relative anchoring for named keyword argument values**:
+- **Direct preceding-sibling anchoring for named keyword argument values**:
   When excluding or matching the value `<expr>` of a specific keyword argument
   (such as `domain = <expr>` in `gettextf()`), do not write unindexed
-  `preceding-sibling::*` predicates. Anchor to the immediate preceding
-  non-comment sibling token:
-  `preceding-sibling::*[not(self::COMMENT)][1][self::EQ_SUB]/preceding-sibling::*[not(self::COMMENT)][1][self::SYMBOL_SUB[text() = 'domain']]`
+  `preceding-sibling::*` predicates or double-hop through `EQ_SUB`. Go directly
+  to the second preceding non-comment sibling:
+  `preceding-sibling::*[not(self::COMMENT)][2][self::SYMBOL_SUB[text() = 'domain']]`
+- **Never match `STR_CONST` values with raw quotes in XPath**: Matching
+  `STR_CONST[text() = "'foo'" or text() = '"foo"']` fails on raw strings like
+  `R"(foo)"`. Extract string values with `get_r_string()` instead.
+- **Check lone `STR_CONST` children with `count(*) = 1`**: To verify an `<expr>`
+  is a standalone string literal rather than part of `x$"a"`, `x@"b"`, or
+  `pkg::"c"`, use `count(*) = 1` instead of `not(EQ_SUB)`.
 - **Anchor on `EQ_SUB` instead of `SYMBOL_SUB` when matching named arguments**:
   Because string literal parameter names (`foo("a" = 1)`) parse as `<STR_CONST>`
   rather than `<SYMBOL_SUB>`, queries anchored strictly on `SYMBOL_SUB` skip
