@@ -36,8 +36,10 @@ test_that("comment_linter skips comments without a letter or digit", {
 
   expect_lint("#=== Section ===", lint_msg("#"), linter)
   expect_lint("#1", lint_msg("#"), linter)
-  # letters are not only ASCII
+  # letters are not only ASCII (accented e)
   expect_lint("#\u00e9", lint_msg("#"), linter)
+  # but other non-ASCII characters are not letters (right arrow)
+  expect_no_lint("#\u2192", linter)
 })
 
 test_that("comment_linter skips special comments", {
@@ -202,6 +204,26 @@ test_that("one_or_hanging allows more spaces only to continue the comment above"
     list(lint_msg_one("#'"), line_number = 2L),
     linter
   )
+  # each block starts anew, so its first line needs exactly one space again
+  expect_lint(
+    trim_some("
+      #' @param x A number,
+      #'   or a string.
+
+      #'   @param y A number,
+      #'   or a string.
+      y <- 1
+      #' @param z A number,
+      #'   or a string.
+      z <- 1
+      #'   @param w A number.
+    "),
+    list(
+      list(lint_msg_one("#'"), line_number = 4L),
+      list(lint_msg_one("#'"), line_number = 10L)
+    ),
+    linter
+  )
   # the comment above has a different marker
   expect_lint(
     trim_some("
@@ -283,6 +305,10 @@ test_that("spacing_overrides accepts markers with any punctuation", {
   # the longest marker matching the comment is used
   expect_lint("#%comment", lint_msg("#%"), linter)
   expect_lint("##|  echo: false", lint_msg_one("##|"), linter)
+  # markers are not only ASCII (right arrow)
+  linter_arrow <- comment_linter(spacing_overrides = list(one = "#\u2192"))
+  expect_no_lint("#\u2192 comment", linter_arrow)
+  expect_lint("#\u2192comment", lint_msg("#\u2192"), linter_arrow)
   # "#" does not cover other markers
   linter_hash <- comment_linter(spacing_overrides = list(any = "#"))
   expect_no_lint("#comment", linter_hash)

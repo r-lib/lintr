@@ -22,7 +22,8 @@ a hanging indent if the line above has a comment with the same marker in
 the same column. The indentation can differ between lines.
 }
 
-A tab counts as a space for \code{"one_or_more"}, but not for \code{"one"}.}
+A tab counts as a space for \code{"one_or_more"} and in a hanging indent, but not
+where exactly one space is required.}
 
 \item{spacing_overrides}{Optional named list of character vectors assigning a
 spacing style to specific comment markers. Names are the style, one of

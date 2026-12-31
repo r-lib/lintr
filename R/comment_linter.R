@@ -19,7 +19,8 @@
 #'     a hanging indent if the line above has a comment with the same marker in
 #'     the same column. The indentation can differ between lines.
 #'
-#'   A tab counts as a space for `"one_or_more"`, but not for `"one"`.
+#'   A tab counts as a space for `"one_or_more"` and in a hanging indent, but not
+#'   where exactly one space is required.
 #' @param spacing_overrides Optional named list of character vectors assigning a
 #'   spacing style to specific comment markers. Names are the style, one of
 #'   `"one_or_more"`, `"one"`, `"one_or_hanging"` or `"any"` (not linted), and
@@ -124,17 +125,17 @@ comment_linter <- function(spacing_style = c("one_or_more", "one", "one_or_hangi
     )
   }
   markers <- as.character(unlist(spacing_overrides, use.names = FALSE))
-  invalid_markers <- markers[!grepl("^#+[^[:alnum:][:space:]]*$", markers)]
-  if (length(invalid_markers) > 0L) {
-    cli_abort("Unknown comment marker{?s} {.val {invalid_markers}} in {.arg spacing_overrides}.")
+  valid_idx <- grepl("^#+[^[:alnum:][:space:]]*$", markers)
+  if (!all(valid_idx)) {
+    cli_abort("Unknown comment marker{?s} {.val {markers[!valid_idx]}} in {.arg spacing_overrides}.")
   }
-  repeated_markers <- unique(markers[duplicated(markers)])
-  if (length(repeated_markers) > 0L) {
+  dup_idx <- duplicated(markers)
+  if (any(dup_idx)) {
     cli_abort(
-      "Comment marker{?s} {.val {repeated_markers}} {?is/are} given more than once in {.arg spacing_overrides}."
+      "Comment marker{?s} {.val {unique(markers[dup_idx])}} {?is/are} given more than once in {.arg spacing_overrides}."
     )
   }
-  marker_styles <- rep(as.character(names(spacing_overrides)), lengths(spacing_overrides))
+  marker_styles <- rep(names2(spacing_overrides), lengths(spacing_overrides))
   names(marker_styles) <- markers
 
   # shortest first, so that the longest marker matching a comment is kept
@@ -166,23 +167,30 @@ comment_linter <- function(spacing_style = c("one_or_more", "one", "one_or_hangi
       marker[startsWith(comment_text, override) & nchar(override) > nchar(marker)] <- override
     }
     after_marker <- substring(comment_text, nchar(marker) + 1L)
-    spaces <- re_matches(after_marker, "^(?<spaces>[ \t]*)")$spaces
 
     style <- marker_styles[marker]
     style[is.na(style)] <- spacing_style
 
-    is_continuation <- paste(line1 - 1L, col1, marker) %in% paste(line1, col1, marker)
-    needs_one <- style == "one" | (style == "one_or_hanging" & !is_continuation)
+    needs_one <- style == "one"
+    is_hanging <- style == "one_or_hanging"
+    if (any(is_hanging)) {
+      is_continuation <- paste(line1 - 1L, col1, marker) %in% paste(line1, col1, marker)
+      needs_one <- needs_one | (is_hanging & !is_continuation)
+    }
 
-    is_missing <- !nzchar(spaces)
-    is_lint <- style != "any" & (is_missing | (needs_one & spaces != " ")) & grepl("[[:alnum:]]", after_marker)
+    is_missing <- !grepl("^[ \t]", after_marker)
+    is_lint <- style != "any" & (is_missing | (needs_one & !grepl("^ [^ \t]", after_marker)))
+    # skip comments without text, e.g. #=====
+    is_lint[is_lint] <- grepl("[[:alnum:]]", after_marker[is_lint])
 
-    lint_message <- rep("Put only one space after the comment marker `%s`.", length(marker))
-    lint_message[is_missing] <- "Put a space after the comment marker `%s`."
     xml_nodes_to_lints(
       comment_expr[is_lint],
       source_expression = source_expression,
-      lint_message = sprintf(lint_message, marker)[is_lint],
+      lint_message = sprintf(
+        "Put %s space after the comment marker `%s`.",
+        ifelse(is_missing[is_lint], "a", "only one"),
+        marker[is_lint]
+      ),
       type = "style"
     )
   })
