@@ -42,4 +42,6 @@ The following linters are tagged with 'package_development':
 
 - [`package_hooks_linter`](https://lintr.r-lib.org/dev/reference/package_hooks_linter.md)
 
+- [`testthat_skip_linter`](https://lintr.r-lib.org/dev/reference/testthat_skip_linter.md)
+
 - [`yoda_test_linter`](https://lintr.r-lib.org/dev/reference/yoda_test_linter.md)

@@ -132,6 +132,8 @@ The following linters are tagged with 'best_practices':
 
 - [`terminal_close_linter`](https://lintr.r-lib.org/dev/reference/terminal_close_linter.md)
 
+- [`testthat_skip_linter`](https://lintr.r-lib.org/dev/reference/testthat_skip_linter.md)
+
 - [`undesirable_function_linter`](https://lintr.r-lib.org/dev/reference/undesirable_function_linter.md)
 
 - [`undesirable_operator_linter`](https://lintr.r-lib.org/dev/reference/undesirable_operator_linter.md)

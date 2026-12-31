@@ -20,7 +20,7 @@ discovery; see also
 The following tags exist:
 
 - [best_practices](https://lintr.r-lib.org/dev/reference/best_practices_linters.md)
-  (69 linters)
+  (70 linters)
 
 - [common_mistakes](https://lintr.r-lib.org/dev/reference/common_mistakes_linters.md)
   (13 linters)
@@ -44,16 +44,16 @@ The following tags exist:
   (6 linters)
 
 - [package_development](https://lintr.r-lib.org/dev/reference/package_development_linters.md)
-  (16 linters)
+  (17 linters)
 
 - [pkg_testthat](https://lintr.r-lib.org/dev/reference/pkg_testthat_linters.md)
-  (14 linters)
+  (15 linters)
 
 - [portability](https://lintr.r-lib.org/dev/reference/portability_linters.md)
-  (9 linters)
+  (10 linters)
 
 - [readability](https://lintr.r-lib.org/dev/reference/readability_linters.md)
-  (69 linters)
+  (70 linters)
 
 - [regex](https://lintr.r-lib.org/dev/reference/regex_linters.md) (4
   linters)
@@ -395,6 +395,10 @@ The following linters exist:
 
 - [`terminal_close_linter`](https://lintr.r-lib.org/dev/reference/terminal_close_linter.md)
   (tags: best_practices, robustness)
+
+- [`testthat_skip_linter`](https://lintr.r-lib.org/dev/reference/testthat_skip_linter.md)
+  (tags: best_practices, package_development, pkg_testthat, portability,
+  readability)
 
 - [`todo_comment_linter`](https://lintr.r-lib.org/dev/reference/todo_comment_linter.md)
   (tags: configurable, style)

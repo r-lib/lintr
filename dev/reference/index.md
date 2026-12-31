@@ -453,6 +453,11 @@
 - [`terminal_close_linter()`](https://lintr.r-lib.org/dev/reference/terminal_close_linter.md)
   : Prohibit close() from terminating a function definition
 
+- [`testthat_skip_linter()`](https://lintr.r-lib.org/dev/reference/testthat_skip_linter.md)
+  :
+
+  Require idiomatic usage of `testthat::skip_*()` functions
+
 - [`todo_comment_linter()`](https://lintr.r-lib.org/dev/reference/todo_comment_linter.md)
   : TODO comment linter
 

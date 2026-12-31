@@ -162,6 +162,7 @@
 <url><loc>https://lintr.r-lib.org/dev/reference/style_linters.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/system_file_linter.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/terminal_close_linter.html</loc></url>
+<url><loc>https://lintr.r-lib.org/dev/reference/testthat_skip_linter.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/tidy_design_linters.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/todo_comment_linter.html</loc></url>
 <url><loc>https://lintr.r-lib.org/dev/reference/trailing_blank_lines_linter.html</loc></url>

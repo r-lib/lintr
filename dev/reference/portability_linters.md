@@ -29,3 +29,5 @@ The following linters are tagged with 'portability':
 - [`strings_as_factors_linter`](https://lintr.r-lib.org/dev/reference/strings_as_factors_linter.md)
 
 - [`system_file_linter`](https://lintr.r-lib.org/dev/reference/system_file_linter.md)
+
+- [`testthat_skip_linter`](https://lintr.r-lib.org/dev/reference/testthat_skip_linter.md)

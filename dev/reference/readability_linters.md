@@ -135,6 +135,8 @@ The following linters are tagged with 'readability':
 
 - [`T_and_F_symbol_linter`](https://lintr.r-lib.org/dev/reference/T_and_F_symbol_linter.md)
 
+- [`testthat_skip_linter`](https://lintr.r-lib.org/dev/reference/testthat_skip_linter.md)
+
 - [`unnecessary_concatenation_linter`](https://lintr.r-lib.org/dev/reference/unnecessary_concatenation_linter.md)
 
 - [`unnecessary_lambda_linter`](https://lintr.r-lib.org/dev/reference/unnecessary_lambda_linter.md)

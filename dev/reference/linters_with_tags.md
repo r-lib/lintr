@@ -93,10 +93,11 @@ names(linters)
 #> [43] "repeat_linter"                    "return_linter"                   
 #> [45] "semicolon_linter"                 "spaces_inside_linter"            
 #> [47] "spaces_left_parentheses_linter"   "T_and_F_symbol_linter"           
-#> [49] "todo_comment_linter"              "trailing_blank_lines_linter"     
-#> [51] "trailing_whitespace_linter"       "undesirable_function_linter"     
-#> [53] "undesirable_operator_linter"      "unnecessary_concatenation_linter"
-#> [55] "whitespace_linter"                "yoda_test_linter"                
+#> [49] "testthat_skip_linter"             "todo_comment_linter"             
+#> [51] "trailing_blank_lines_linter"      "trailing_whitespace_linter"      
+#> [53] "undesirable_function_linter"      "undesirable_operator_linter"     
+#> [55] "unnecessary_concatenation_linter" "whitespace_linter"               
+#> [57] "yoda_test_linter"                
 
 # Get all linters tagged as "default" from lintr and mypkg
 if (FALSE) {

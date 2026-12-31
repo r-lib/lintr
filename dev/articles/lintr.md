@@ -292,10 +292,10 @@ names(linters)
 #> [65] "spaces_inside_linter"             "spaces_left_parentheses_linter"  
 #> [67] "stopifnot_all_linter"             "string_boundary_linter"          
 #> [69] "system_file_linter"               "T_and_F_symbol_linter"           
-#> [71] "unnecessary_concatenation_linter" "unnecessary_lambda_linter"       
-#> [73] "unnecessary_nesting_linter"       "unnecessary_placeholder_linter"  
-#> [75] "unreachable_code_linter"          "which_grepl_linter"              
-#> [77] "yoda_test_linter"
+#> [71] "testthat_skip_linter"             "unnecessary_concatenation_linter"
+#> [73] "unnecessary_lambda_linter"        "unnecessary_nesting_linter"      
+#> [75] "unnecessary_placeholder_linter"   "unreachable_code_linter"         
+#> [77] "which_grepl_linter"               "yoda_test_linter"
 ```
 
 You can include tag-based linters in the configuration file, and
@@ -371,14 +371,14 @@ names(lintr::all_linters())
 #> [101] "stopifnot_all_linter"             "string_boundary_linter"          
 #> [103] "strings_as_factors_linter"        "system_file_linter"              
 #> [105] "T_and_F_symbol_linter"            "terminal_close_linter"           
-#> [107] "todo_comment_linter"              "trailing_blank_lines_linter"     
-#> [109] "trailing_whitespace_linter"       "undesirable_function_linter"     
-#> [111] "undesirable_operator_linter"      "unnecessary_concatenation_linter"
-#> [113] "unnecessary_lambda_linter"        "unnecessary_nesting_linter"      
-#> [115] "unnecessary_placeholder_linter"   "unreachable_code_linter"         
-#> [117] "unused_import_linter"             "vector_logic_linter"             
-#> [119] "which_grepl_linter"               "whitespace_linter"               
-#> [121] "yoda_test_linter"
+#> [107] "testthat_skip_linter"             "todo_comment_linter"             
+#> [109] "trailing_blank_lines_linter"      "trailing_whitespace_linter"      
+#> [111] "undesirable_function_linter"      "undesirable_operator_linter"     
+#> [113] "unnecessary_concatenation_linter" "unnecessary_lambda_linter"       
+#> [115] "unnecessary_nesting_linter"       "unnecessary_placeholder_linter"  
+#> [117] "unreachable_code_linter"          "unused_import_linter"            
+#> [119] "vector_logic_linter"              "which_grepl_linter"              
+#> [121] "whitespace_linter"                "yoda_test_linter"
 ```
 
 If you want to use all available linters, you can include this in your

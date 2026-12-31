@@ -521,10 +521,10 @@ included:</p>
 <span><span class="co">#&gt; [65] "spaces_inside_linter"             "spaces_left_parentheses_linter"  </span></span>
 <span><span class="co">#&gt; [67] "stopifnot_all_linter"             "string_boundary_linter"          </span></span>
 <span><span class="co">#&gt; [69] "system_file_linter"               "T_and_F_symbol_linter"           </span></span>
-<span><span class="co">#&gt; [71] "unnecessary_concatenation_linter" "unnecessary_lambda_linter"       </span></span>
-<span><span class="co">#&gt; [73] "unnecessary_nesting_linter"       "unnecessary_placeholder_linter"  </span></span>
-<span><span class="co">#&gt; [75] "unreachable_code_linter"          "which_grepl_linter"              </span></span>
-<span><span class="co">#&gt; [77] "yoda_test_linter"</span></span></code></pre></div>
+<span><span class="co">#&gt; [71] "testthat_skip_linter"             "unnecessary_concatenation_linter"</span></span>
+<span><span class="co">#&gt; [73] "unnecessary_lambda_linter"        "unnecessary_nesting_linter"      </span></span>
+<span><span class="co">#&gt; [75] "unnecessary_placeholder_linter"   "unreachable_code_linter"         </span></span>
+<span><span class="co">#&gt; [77] "which_grepl_linter"               "yoda_test_linter"</span></span></code></pre></div>
 <p>You can include tag-based linters in the configuration file, and
 customize them further:</p>
 <div class="sourceCode" id="cb8"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a><span class="fu">linters</span><span class="kw">:</span><span class="at"> linters_with_tags(</span></span>
@@ -594,14 +594,14 @@ using</p>
 <span><span class="co">#&gt; [101] "stopifnot_all_linter"             "string_boundary_linter"          </span></span>
 <span><span class="co">#&gt; [103] "strings_as_factors_linter"        "system_file_linter"              </span></span>
 <span><span class="co">#&gt; [105] "T_and_F_symbol_linter"            "terminal_close_linter"           </span></span>
-<span><span class="co">#&gt; [107] "todo_comment_linter"              "trailing_blank_lines_linter"     </span></span>
-<span><span class="co">#&gt; [109] "trailing_whitespace_linter"       "undesirable_function_linter"     </span></span>
-<span><span class="co">#&gt; [111] "undesirable_operator_linter"      "unnecessary_concatenation_linter"</span></span>
-<span><span class="co">#&gt; [113] "unnecessary_lambda_linter"        "unnecessary_nesting_linter"      </span></span>
-<span><span class="co">#&gt; [115] "unnecessary_placeholder_linter"   "unreachable_code_linter"         </span></span>
-<span><span class="co">#&gt; [117] "unused_import_linter"             "vector_logic_linter"             </span></span>
-<span><span class="co">#&gt; [119] "which_grepl_linter"               "whitespace_linter"               </span></span>
-<span><span class="co">#&gt; [121] "yoda_test_linter"</span></span></code></pre></div>
+<span><span class="co">#&gt; [107] "testthat_skip_linter"             "todo_comment_linter"             </span></span>
+<span><span class="co">#&gt; [109] "trailing_blank_lines_linter"      "trailing_whitespace_linter"      </span></span>
+<span><span class="co">#&gt; [111] "undesirable_function_linter"      "undesirable_operator_linter"     </span></span>
+<span><span class="co">#&gt; [113] "unnecessary_concatenation_linter" "unnecessary_lambda_linter"       </span></span>
+<span><span class="co">#&gt; [115] "unnecessary_nesting_linter"       "unnecessary_placeholder_linter"  </span></span>
+<span><span class="co">#&gt; [117] "unreachable_code_linter"          "unused_import_linter"            </span></span>
+<span><span class="co">#&gt; [119] "vector_logic_linter"              "which_grepl_linter"              </span></span>
+<span><span class="co">#&gt; [121] "whitespace_linter"                "yoda_test_linter"</span></span></code></pre></div>
 <p>If you want to use all available linters, you can include this in
 your <code>.lintr</code> file:</p>
 <div class="sourceCode" id="cb10"><pre class="sourceCode yaml"><code class="sourceCode yaml"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a><span class="fu">linters</span><span class="kw">:</span><span class="at"> all_linters()</span></span></code></pre></div>
