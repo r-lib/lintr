@@ -17,6 +17,10 @@
 #'      [requireNamespace()] or [utils::packageVersion()]
 #'    - [testthat::skip_on_os()] instead of checking `.Platform$OS.type` or
 #'      `Sys.info()[["sysname"]]`
+#'    - [testthat::skip_on_cran()], [testthat::skip_on_ci()],
+#'      [testthat::skip_on_covr()], and [testthat::skip_on_bioc()] instead of
+#'      checking `Sys.getenv("NOT_CRAN")`, `Sys.getenv("CI")`,
+#'      `Sys.getenv("R_COVR")`, or `Sys.getenv("IS_BIOC_BUILD_MACHINE")`
 #'
 #' @examples
 #' # will produce lints
@@ -55,6 +59,11 @@
 #'   linters = testthat_skip_linter()
 #' )
 #'
+#' lint(
+#'   text = 'skip_if(nzchar(Sys.getenv("CI")))',
+#'   linters = testthat_skip_linter()
+#' )
+#'
 #' # okay
 #' lint(
 #'   text = 'test_that("my test", { skip_if_not(cond); expect_true(TRUE) })',
@@ -88,6 +97,11 @@
 #'
 #' lint(
 #'   text = 'skip_on_os("windows")',
+#'   linters = testthat_skip_linter()
+#' )
+#'
+#' lint(
+#'   text = 'skip_on_ci()',
 #'   linters = testthat_skip_linter()
 #' )
 #'
@@ -282,6 +296,61 @@ testthat_skip_linter <- function() {
   os_val_xpath <- glue("expr[{str_or_c}]/descendant-or-self::expr/STR_CONST")
   supported_sysnames <- c("windows", "darwin", "linux", "sunos", "emscripten")
 
+  env_helper_map <- c(
+    NOT_CRAN = "skip_on_cran()",
+    CI = "skip_on_ci()",
+    R_COVR = "skip_on_covr()",
+    IS_BIOC_BUILD_MACHINE = "skip_on_bioc()"
+  )
+  env_lit_values <- c("true", "1", "")
+  env_lit_truthy <- c(TRUE, TRUE, FALSE)
+  sys_getenv <- "expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'Sys.getenv']] and count(expr) = 2"
+  env_str <- glue("
+    ({sys_getenv})
+    or (
+      expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'tolower' or text() = 'toupper']]
+      and count(expr) = 2
+      and expr[2][{sys_getenv}]
+    )
+  ")
+  env_cmp_xpath <- glue("boolean(
+    (
+      EQ or NE
+      or (expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'identical']] and count(expr) = 3 and not(EQ_SUB))
+    )
+    and expr[{env_str}]
+    and expr[STR_CONST]
+  )")
+  env_lgl <- glue("
+    expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'nzchar' or text() = 'as.logical']]
+    and count(expr) = 2
+    and expr[2][{sys_getenv}]
+  ")
+  env_truthy_call_xpath <- glue("boolean(
+    ({env_lgl})
+    or (
+      expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'isTRUE']]
+      and count(expr) = 2
+      and expr[2][{env_lgl}]
+    )
+  )")
+  env_falsy_call_xpath <- glue("boolean(
+    expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[text() = 'isFALSE']]
+    and count(expr) = 2
+    and expr[2][{env_lgl}]
+  )")
+  env_wrapper_funs <- xp_text_in_table(c("tolower", "toupper", "nzchar", "as.logical"))
+  env_x_arg <- glue("
+    expr[2][
+      preceding-sibling::*[not(self::COMMENT)][2][self::SYMBOL_SUB[text() = 'x']]
+      or (not(parent::expr/SYMBOL_SUB[text() = 'x']) and {not_kwarg_cond} and {no_empty_pos_before})
+    ]/STR_CONST
+  ")
+  env_var_xpath <- glue("
+    expr[{sys_getenv}]/{env_x_arg}
+    | expr[expr[1][not(OP-DOLLAR) and SYMBOL_FUNCTION_CALL[{env_wrapper_funs}]]]/expr[2][{sys_getenv}]/{env_x_arg}
+  ")
+
   unwrap_parens <- function(nodes) {
     is_paren <- xml_find_lgl_(nodes, paren_xpath)
     while (any(is_paren)) {
@@ -342,6 +411,28 @@ testthat_skip_linter <- function() {
       )
       matched <- vals_ok & (is_platform | sys_key == "sysname")
       msg[which(is_os_cand)[matched]] <- "Use skip_on_os() instead of checking the operating system."
+    }
+    env_var <- get_r_string(cond_nodes, env_var_xpath)
+    has_env <- env_var %in% names(env_helper_map)
+    if (any(has_env)) {
+      env_nodes <- cond_nodes[has_env]
+      env_var <- env_var[has_env]
+      checks_truthy <- rep(NA, length(env_nodes))
+      checks_truthy[xml_find_lgl_(env_nodes, env_truthy_call_xpath)] <- TRUE
+      checks_truthy[xml_find_lgl_(env_nodes, env_falsy_call_xpath)] <- FALSE
+      is_cmp <- xml_find_lgl_(env_nodes, env_cmp_xpath)
+      lit <- tolower(get_r_string(env_nodes[is_cmp], "expr/STR_CONST"))
+      lit_truthy <- env_lit_truthy[match(lit, env_lit_values)]
+      checks_truthy[is_cmp] <- xor(lit_truthy, xml_find_lgl_(env_nodes[is_cmp], "boolean(NE)"))
+
+      # NOT_CRAN skips when falsy; CI, R_COVR, and IS_BIOC_BUILD_MACHINE skip when truthy
+      want_truthy <- skips_when_true[has_env] == (env_var != "NOT_CRAN")
+      matched <- !is.na(checks_truthy) & checks_truthy == want_truthy
+      msg[which(has_env)[matched]] <- sprintf(
+        "Use %s instead of checking Sys.getenv('%s').",
+        env_helper_map[env_var[matched]],
+        env_var[matched]
+      )
     }
     msg
   }

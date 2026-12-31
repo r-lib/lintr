@@ -8,6 +8,10 @@ test_that("testthat_skip_linter skips allowed usages", {
   expect_no_lint("skip_if_not_installed('pkg', minimum_version = '1.0.0')", linter)
   expect_no_lint("skip_unless_r('>= 4.1.0')", linter)
   expect_no_lint("skip_on_os('windows')", linter)
+  expect_no_lint("skip_on_cran()", linter)
+  expect_no_lint("skip_on_ci()", linter)
+  expect_no_lint("skip_on_covr()", linter)
+  expect_no_lint("skip_on_bioc()", linter)
 
   # Double negation (e.g., rlang injection) is not a simple skip_if(!x)
   expect_no_lint("skip_if(!!x)", linter)
@@ -114,6 +118,33 @@ test_that("testthat_skip_linter skips allowed usages", {
   expect_no_lint("skip_if(Sys.info()[['sysname']] != 'Darwin')", linter)
   expect_no_lint("skip_if_not(Sys.info()[['sysname']] == 'Linux')", linter)
   expect_no_lint("skip_if(Sys.info()[['sysname']] == target_os)", linter)
+
+  # Wrong polarity, specific/ambiguous values, extra args (unset/names), compound conditions, or empty args
+  expect_no_lint("skip_if(identical(Sys.getenv('NOT_CRAN'), 'true'))", linter)
+  expect_no_lint("skip_if_not(nzchar(Sys.getenv('CI')))", linter)
+  expect_no_lint("skip_if(Sys.getenv('CI') == '')", linter)
+  expect_no_lint("skip_if(Sys.getenv('CI') == 'gitlab')", linter)
+  expect_no_lint("skip_if(identical(Sys.getenv('CI'), 'gitlab'))", linter)
+  expect_no_lint("skip_if(Sys.getenv('CI') != 'false')", linter)
+  expect_no_lint("skip_if(Sys.getenv('CI') != '0')", linter)
+  expect_no_lint("skip_if_not(Sys.getenv('CI') == 'false')", linter)
+  expect_no_lint("skip_if(Sys.getenv('R_COVR') != 'false')", linter)
+  expect_no_lint("skip_if(Sys.getenv('IS_BIOC_BUILD_MACHINE') != '0')", linter)
+  expect_no_lint("skip_if(Sys.getenv('NOT_CRAN') == 'false')", linter)
+  expect_no_lint("skip_if(Sys.getenv('CI') == Sys.getenv('FOO'))", linter)
+  expect_no_lint("skip_if(identical(Sys.getenv('CI'), Sys.getenv('FOO')))", linter)
+  expect_no_lint("skip_if(isTRUE(nzchar(Sys.getenv('CI')) && other))", linter)
+  expect_no_lint("skip_if(Sys.getenv(unset = 'CI', x = 'MY_VAR') == 'true')", linter)
+  expect_no_lint("skip_if(Sys.getenv(my_var, unset = Sys.getenv('CI')) == 'true')", linter)
+  expect_no_lint("skip_if(Sys.getenv(unset = Sys.getenv('CI'), x = 'OTHER') == 'true')", linter)
+  expect_no_lint("skip_if(nzchar(Sys.getenv(my_var, unset = Sys.getenv('CI'))))", linter)
+  expect_no_lint("skip_if(Sys.getenv('NOT_CRAN', unset = 'true') != 'true')", linter)
+  expect_no_lint("skip_if(nzchar(Sys.getenv('CI', 'default')))", linter)
+  expect_no_lint("skip_if(as.logical(Sys.getenv('CI', 'TRUE')))", linter)
+  expect_no_lint("skip_if(identical(Sys.getenv('CI', names = TRUE), 'true'))", linter)
+  expect_no_lint("skip_if(Sys.getenv(, 'CI') == 'true')", linter)
+  expect_no_lint("skip_if(Sys.getenv(x = , 'CI') == 'true')", linter)
+  expect_no_lint("skip_if(Sys.getenv('OTHER_VAR') == 'true')", linter)
 })
 
 test_that("testthat_skip_linter blocks wrapping test_that() in if () and early return() in test_that()", {
@@ -289,6 +320,41 @@ test_that("testthat_skip_linter recommends skip_on_os()", {
   expect_lint('skip_if(Sys.info()[[R"(sysname)"]] == R"(Darwin)")', os_msg, linter)
 })
 
+test_that("testthat_skip_linter recommends skip_on_{cran,ci,covr,bioc}()", {
+  linter <- testthat_skip_linter()
+  cran_msg <- rex::rex("Use skip_on_cran() instead of checking Sys.getenv('NOT_CRAN').")
+  ci_msg <- rex::rex("Use skip_on_ci() instead of checking Sys.getenv('CI').")
+
+  expect_lint("skip_if(!identical(Sys.getenv('NOT_CRAN'), 'true'))", cran_msg, linter)
+  expect_lint("skip_if_not(identical(Sys.getenv('NOT_CRAN'), 'true'))", cran_msg, linter)
+  expect_lint("skip_if(!(Sys.getenv('NOT_CRAN') == 'true'))", cran_msg, linter)
+  expect_lint("skip_if(identical('', Sys.getenv('NOT_CRAN')))", cran_msg, linter)
+  expect_lint("skip_if(Sys.getenv('NOT_CRAN') == '')", cran_msg, linter)
+  expect_lint("skip_if(Sys.getenv('NOT_CRAN') != 'true')", cran_msg, linter)
+  expect_lint("skip_if(isFALSE(as.logical(Sys.getenv('NOT_CRAN'))))", cran_msg, linter)
+  expect_lint("skip_if(nzchar(Sys.getenv('CI')))", ci_msg, linter)
+  expect_lint("skip_if(as.logical(Sys.getenv('CI')))", ci_msg, linter)
+  expect_lint("skip_if(isTRUE(as.logical(Sys.getenv('CI'))))", ci_msg, linter)
+  expect_lint("skip_if(Sys.getenv('CI') == '1')", ci_msg, linter)
+  expect_lint("skip_if(toupper(Sys.getenv('CI')) == 'TRUE')", ci_msg, linter)
+  expect_lint("skip_if('true' == tolower(Sys.getenv(x = 'CI')))", ci_msg, linter)
+  expect_lint(
+    "skip_if(Sys.getenv('R_COVR') == 'true')",
+    rex::rex("Use skip_on_covr() instead of checking Sys.getenv('R_COVR')."),
+    linter
+  )
+  expect_lint(
+    'skip_if(Sys.getenv(R"(R_COVR)") == R"(true)")',
+    rex::rex("Use skip_on_covr() instead of checking Sys.getenv('R_COVR')."),
+    linter
+  )
+  expect_lint(
+    "if (nzchar(Sys.getenv('IS_BIOC_BUILD_MACHINE'))) skip('on bioc')",
+    rex::rex("Use skip_on_bioc() instead of checking Sys.getenv('IS_BIOC_BUILD_MACHINE')."),
+    linter
+  )
+})
+
 test_that("testthat_skip_linter handles .Platform$OS.type", { # nofuzz: dollar_at
   linter <- testthat_skip_linter()
   os_msg <- rex::rex("Use skip_on_os() instead of checking the operating system.")
@@ -334,6 +400,7 @@ test_that("lints vectorize", {
       skip_if_not(requireNamespace('pkg', quietly = TRUE))
       skip_if_not_installed('base', '4.0.0')
       skip_if(Sys.info()[['sysname']] == 'Darwin')
+      skip_if(nzchar(Sys.getenv('CI')))
     }"),
     list(
       list(rex::rex("Use skip_if()"), line_number = 2L, column_number = 3L, ranges = list(c(3L, 21L))),
@@ -341,7 +408,8 @@ test_that("lints vectorize", {
       list(rex::rex("Use skip_unless_r()"), line_number = 4L, column_number = 3L, ranges = list(c(3L, 34L))),
       list(rex::rex("Use skip_if_not_installed()"), line_number = 5L, column_number = 3L, ranges = list(c(3L, 54L))),
       list(rex::rex("Use skip_unless_r()"), line_number = 6L, column_number = 3L, ranges = list(c(3L, 40L))),
-      list(rex::rex("Use skip_on_os()"), line_number = 7L, column_number = 3L, ranges = list(c(3L, 46L)))
+      list(rex::rex("Use skip_on_os()"), line_number = 7L, column_number = 3L, ranges = list(c(3L, 46L))),
+      list(rex::rex("Use skip_on_ci()"), line_number = 8L, column_number = 3L, ranges = list(c(3L, 35L)))
     ),
     testthat_skip_linter()
   )
