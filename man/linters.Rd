@@ -27,7 +27,7 @@ The following tags exist:
 \item{\link[=executing_linters]{executing} (6 linters)}
 \item{\link[=package_development_linters]{package_development} (17 linters)}
 \item{\link[=pkg_testthat_linters]{pkg_testthat} (15 linters)}
-\item{\link[=portability_linters]{portability} (9 linters)}
+\item{\link[=portability_linters]{portability} (10 linters)}
 \item{\link[=readability_linters]{readability} (70 linters)}
 \item{\link[=regex_linters]{regex} (4 linters)}
 \item{\link[=robustness_linters]{robustness} (21 linters)}
@@ -144,7 +144,7 @@ The following linters exist:
 \item{\code{\link{system_file_linter}} (tags: best_practices, consistency, portability, readability)}
 \item{\code{\link{T_and_F_symbol_linter}} (tags: best_practices, consistency, default, readability, robustness, style)}
 \item{\code{\link{terminal_close_linter}} (tags: best_practices, robustness)}
-\item{\code{\link{testthat_skip_linter}} (tags: best_practices, package_development, pkg_testthat, readability)}
+\item{\code{\link{testthat_skip_linter}} (tags: best_practices, package_development, pkg_testthat, portability, readability)}
 \item{\code{\link{todo_comment_linter}} (tags: configurable, style)}
 \item{\code{\link{trailing_blank_lines_linter}} (tags: default, style)}
 \item{\code{\link{trailing_whitespace_linter}} (tags: configurable, default, style)}

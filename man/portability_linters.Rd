@@ -22,5 +22,6 @@ The following linters are tagged with 'portability':
 \item{\code{\link{pipe_consistency_linter}}}
 \item{\code{\link{strings_as_factors_linter}}}
 \item{\code{\link{system_file_linter}}}
+\item{\code{\link{testthat_skip_linter}}}
 }
 }
