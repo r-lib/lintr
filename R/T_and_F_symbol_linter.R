@@ -32,14 +32,57 @@
 #' - <https://style.tidyverse.org/syntax.html#logical-vectors>
 #' @export
 T_and_F_symbol_linter <- function() { # nolint: object_name.
-  symbol_xpath <- "//SYMBOL[
+  quote_funs <- c("quote", "bquote", "expression")
+  quote_call_cond <- glue(
+    "expr[1][not(OP-DOLLAR or OP-AT)]/SYMBOL_FUNCTION_CALL[{xp_text_in_table(quote_funs)}]"
+  )
+  # Exempted T/F must be an unnamed arg of a plain call (not .()/..() unquoting, method call, or nested quote call)
+  inner_call_cond <- glue(
+    "expr[1][not(OP-DOLLAR or OP-AT)]/SYMBOL_FUNCTION_CALL[not({xp_text_in_table(c('.', '..', quote_funs))})]"
+  )
+  # Stop upward traversal at code/scope boundaries or bquote() unquoting;
+  # single-expression braces (e.g. expression(x^{italic(T)})) remain allowed for plotmath grouping.
+  stop_cond <- glue("
+    FUNCTION
+    or OP-LAMBDA
+    or LEFT_ASSIGN
+    or RIGHT_ASSIGN
+    or EQ_ASSIGN
+    or (OP-LEFT-BRACE and count(*) - count(COMMENT) - count(OP-SEMICOLON) > 3)
+    or expr[1][OP-DOLLAR or OP-AT]
+    or expr[1]/SYMBOL_FUNCTION_CALL[text() = '.' or text() = '..']
+    or {quote_call_cond}
+  ")
+  # For bquote(expr, where = ..., splice = ...), only the `expr` argument is quoted; `where` and `splice` are evaluated.
+  quoted_arg_cond <- glue("
+    parent::expr[{quote_call_cond}]
+    and (
+      parent::expr/expr[1]/SYMBOL_FUNCTION_CALL[text() != 'bquote']
+      or preceding-sibling::*[not(self::COMMENT)][1][self::EQ_SUB]
+        /preceding-sibling::*[not(self::COMMENT)][1][self::SYMBOL_SUB[text() = 'expr']]
+      or (
+        not(preceding-sibling::*[not(self::COMMENT)][1][self::EQ_SUB])
+        and not(parent::expr/SYMBOL_SUB[text() = 'expr'])
+        and not(preceding-sibling::expr[
+          position() < last()
+          and not(preceding-sibling::*[not(self::COMMENT)][1][self::EQ_SUB])
+        ])
+      )
+    )
+  ")
+  symbol_xpath <- glue("//SYMBOL[
     (text() = 'T' or text() = 'F')
     and not(parent::expr[OP-DOLLAR or OP-AT or following-sibling::OP-LEFT-BRACKET or following-sibling::LBB])
     and (
-      not(ancestor::expr[OP-TILDE])
+      not(
+        ancestor::expr[OP-TILDE]
+        or parent::expr
+          /parent::expr[{inner_call_cond}]
+          /ancestor-or-self::expr[parent::*[{stop_cond}]][1][{quoted_arg_cond}]
+      )
       or parent::expr/preceding-sibling::*[not(self::COMMENT)][1][self::EQ_SUB]
     )
-  ]"
+  ]")
   assignment_xpath <-
     "parent::expr[following-sibling::LEFT_ASSIGN or preceding-sibling::RIGHT_ASSIGN or following-sibling::EQ_ASSIGN]"
 
