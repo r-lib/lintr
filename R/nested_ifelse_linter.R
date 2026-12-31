@@ -89,11 +89,14 @@ nested_ifelse_linter <- function() {
     xml_calls <- source_expression$xml_find_function_calls(ifelse_funs)
     bad_expr <- xml_find_all_(xml_calls, xpath)
 
-    matched_call <- xp_call_name(bad_expr)
-    lint_message <- paste(
-      sprintf("Don't use nested %s() calls;", matched_call),
-      "instead, try (1) data.table::fcase; (2) dplyr::case_when; or (3) using a lookup table."
+    xml_nodes_to_lints(
+      bad_expr,
+      source_expression,
+      lint_message = paste(
+        sprintf("Don't use nested %s() calls;", xp_call_name(bad_expr)),
+        "instead, try (1) data.table::fcase; (2) dplyr::case_when; or (3) using a lookup table."
+      ),
+      type = "warning"
     )
-    xml_nodes_to_lints(bad_expr, source_expression, lint_message, type = "warning")
   })
 }
