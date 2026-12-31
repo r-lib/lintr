@@ -69,6 +69,44 @@ test_that("nzchar_linter skips comparison to '' in if/while statements", {
   expect_no_lint('foo(if (x == "") y else z)', linter)
 })
 
+test_that("nzchar_linter skips allowed %in% usages", {
+  linter <- nzchar_linter()
+
+  expect_no_lint("!all(nzchar(x))", linter)
+  expect_no_lint("'a' %in% x", linter)
+  expect_no_lint("' ' %in% x", linter)
+  expect_no_lint("c('', 'a') %in% x", linter)
+  expect_no_lint("foo('') %in% x", linter)
+  # vectorized over x
+  expect_no_lint("x %in% ''", linter)
+  expect_no_lint("x %in% c('', 'a')", linter)
+  # other infix operators have unknown semantics
+  expect_no_lint("'' %foo% x", linter)
+})
+
+test_that("nzchar_linter blocks '' %in% x", {
+  linter <- nzchar_linter()
+  lint_msg <- rex::rex('Use !all(nzchar(x)) instead of "" %in% x.')
+
+  expect_lint("'' %in% x", lint_msg, linter)
+  expect_lint('"" %in% names(x)', lint_msg, linter)
+  expect_lint("foo(!'' %in% x$y)", list(lint_msg, ranges = list(c(6L, 16L))), linter)
+
+  # scalar output, so it's also equivalent in if/while statements
+  expect_lint("if ('' %in% x) TRUE", lint_msg, linter)
+  expect_lint("while (TRUE && '' %in% x) TRUE", lint_msg, linter)
+
+  # adversarial comment
+  expect_lint(
+    trim_some("
+      '' %in% #comment
+        x
+    "),
+    lint_msg,
+    linter
+  )
+})
+
 test_that("multiple lints are generated correctly", {
   expect_lint(
     trim_some("{
@@ -76,12 +114,14 @@ test_that("multiple lints are generated correctly", {
       '' < b
       nchar(c) != 0
       0.0 > nchar(d)
+      '' %in% e
     }"),
     list(
       list(rex::rex('Use !nzchar(x) instead of x == ""'), line_number = 2L),
       list(rex::rex('Use nzchar(x) instead of x > ""'), line_number = 3L),
       list(rex::rex("Use nzchar(x) instead of nchar(x) != 0."), line_number = 4L),
-      list(rex::rex("nchar(x) < 0 is always false, maybe you want !nzchar(x)?"), line_number = 5L)
+      list(rex::rex("nchar(x) < 0 is always false, maybe you want !nzchar(x)?"), line_number = 5L),
+      list(rex::rex('Use !all(nzchar(x)) instead of "" %in% x.'), line_number = 6L)
     ),
     nzchar_linter()
   )
