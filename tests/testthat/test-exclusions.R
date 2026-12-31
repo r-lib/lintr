@@ -1,8 +1,8 @@
 test_that("it excludes properly", {
   withr::local_options(
-    lintr.exclude = "#TeSt_NoLiNt",
-    lintr.exclude_start = "#TeSt_NoLiNt_StArT",
-    lintr.exclude_end = "#TeSt_NoLiNt_EnD"
+    lintr.exclude = "# TeSt_NoLiNt",
+    lintr.exclude_start = "# TeSt_NoLiNt_StArT",
+    lintr.exclude_end = "# TeSt_NoLiNt_EnD"
   )
 
   exclusion_sample <- normalize_path(test_path("exclusions-test"))

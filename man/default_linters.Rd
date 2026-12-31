@@ -23,6 +23,7 @@ The following linters are tagged with 'default':
 \item{\code{\link{assignment_linter}}}
 \item{\code{\link{brace_linter}}}
 \item{\code{\link{commas_linter}}}
+\item{\code{\link{comment_linter}}}
 \item{\code{\link{commented_code_linter}}}
 \item{\code{\link{equals_na_linter}}}
 \item{\code{\link{function_left_parentheses_linter}}}

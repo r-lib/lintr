@@ -21,6 +21,10 @@
 * `absolute_path_linter()` and `nonportable_path_linter()` no longer emit `regexpr()` warnings when encountering string literals with non-UTF-8 byte escapes such as `'M\xfcller'` (#2836, @MichaelChirico).
 * `sprintf_linter()` no longer errors when arguments contain multi-line `{ ... }` blocks, inline `=` assignments, or `for` loops (#3257, @MichaelChirico).
 
+## Changes to default linters
+
+* New default linter `comment_linter()` for the style guide rule that the comment symbol is followed by a space (#1132, @adityaruplaha).
+
 ## New and improved features
 
 * `lint()`:
@@ -34,6 +38,7 @@
 
 ### New linters
 
+* `comment_linter()` requires a space after the comment marker, as in `# comment` rather than `#comment`. Use `spacing_style = "one"` to require exactly one space, or `spacing_overrides` to set the style per marker (#1132, @adityaruplaha).
 * `can_coerce_linter()` recommends usage of `methods::canCoerce(x, cl)` over `try(as(x, cl))` (#3036, #3037, @MichaelChirico).
 * `expect_no_condition_linter()` recommends usage of `testthat::expect_no_error()`, `testthat::expect_no_warning()`, `testthat::expect_no_message()`, and `testthat::expect_no_condition()` over `expect_error(..., NA)` and similar (#1874, @MichaelChirico).
 * `expect_shape_linter()` recommends usage of `testthat::expect_shape(x, ...)` over `expect_equal(nrow(x), n)`, `expect_equal(ncol(x), n)`, and `expect_equal(dim(x), d)` (#2893, @MichaelChirico).

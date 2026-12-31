@@ -58,5 +58,8 @@ message('single_quotes')
 # semicolon
 x <- 42; y <- 2 +(1:10) 
 
+# comment
+#no space after the marker
+
 # trailing_blank_lines
 

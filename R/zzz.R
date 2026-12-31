@@ -16,6 +16,7 @@ default_linters <- modify_defaults(
   assignment_linter(),
   brace_linter(),
   commas_linter(),
+  comment_linter(),
   commented_code_linter(),
   equals_na_linter(),
   function_left_parentheses_linter(),
