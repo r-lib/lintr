@@ -544,3 +544,40 @@ test_that("lint(filename, text=) detects missing terminal newline and caches it 
   cat("x <- 1\n", file = tmp)
   expect_length(lint(tmp, linters = linter, cache = cache_path), 0L)
 })
+
+test_that("lint() flattens nested, named, and non-list linter return values", {
+  mk_lint <- function(source_expression, line_number) {
+    Lint(
+      filename = source_expression$filename,
+      line_number = line_number,
+      column_number = 1L,
+      type = "style",
+      message = sprintf("lint %d", line_number),
+      line = source_expression$file_lines[[line_number]]
+    )
+  }
+
+  nested_linter <- Linter(linter_level = "file", function(source_expression) {
+    list(
+      a = list(mk_lint(source_expression, 1L), NULL),
+      list(list(mk_lint(source_expression, 2L))),
+      NA
+    )
+  })
+  named_flat_linter <- Linter(linter_level = "file", function(source_expression) {
+    list(first = mk_lint(source_expression, 1L))
+  })
+  non_list_linter <- Linter(linter_level = "file", function(source_expression) NA)
+
+  code <- c("x <- 1", "y <- 2")
+
+  nested_lints <- lint(text = code, linters = list(nested = nested_linter))
+  expect_length(nested_lints, 2L)
+  expect_identical(vapply(nested_lints, `[[`, character(1L), "message"), c("lint 1", "lint 2"))
+
+  named_lints <- lint(text = code, linters = list(named = named_flat_linter))
+  expect_length(named_lints, 1L)
+  expect_identical(named_lints[[1L]]$message, "lint 1")
+
+  expect_length(lint(text = code, linters = list(non_list = non_list_linter)), 0L)
+})

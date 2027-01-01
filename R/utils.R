@@ -25,8 +25,8 @@ flatten_lints <- function(x) {
   x
 }
 
-# any function using unlist or c was dropping the classnames,
-# so need to brute force copy the objects
+# Flatten arbitrarily nested lists of `class` objects without descending into
+# the S3 objects themselves (which are also lists).
 flatten_list <- function(x, class) {
   if (length(x) == 0L) {
     return(list())
@@ -34,35 +34,24 @@ flatten_list <- function(x, class) {
   if (inherits(x, class)) {
     return(list(x))
   }
-  if (is.list(x)) {
-    is_flat <- TRUE
-    for (i in seq_along(x)) {
-      if (!inherits(x[[i]], class)) {
-        is_flat <- FALSE
-        break
-      }
+  if (!is.list(x)) {
+    return(list())
+  }
+  is_flat <- TRUE
+  for (i in seq_along(x)) {
+    if (!inherits(x[[i]], class)) {
+      is_flat <- FALSE
+      break
     }
-    if (is_flat) {
-      if (!is.null(names(x))) {
-        names(x) <- NULL
-      }
-      return(x)
+  }
+  if (is_flat) {
+    if (!is.null(names(x))) {
+      names(x) <- NULL
     }
+    return(x)
   }
 
-  outer_env <- new.env(parent = emptyenv())
-  outer_env$res <- list()
-  outer_env$itr <- 1L
-  assign_item <- function(x) {
-    if (inherits(x, class)) {
-      outer_env$res[[outer_env$itr]] <- x
-      outer_env$itr <- outer_env$itr + 1L
-    } else if (is.list(x)) {
-      lapply(x, assign_item)
-    }
-  }
-  assign_item(x)
-  outer_env$res
+  unlist(lapply(x, flatten_list, class = class), recursive = FALSE, use.names = FALSE)
 }
 
 fix_names <- function(x, default) {
