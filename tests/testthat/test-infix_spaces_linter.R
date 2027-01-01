@@ -70,6 +70,30 @@ test_that("The three `=` are all linted", {
   expect_lint("foo(x=1)", lint_msg, linter)
 })
 
+test_that("chained equals assignments require spaces", {
+  linter <- infix_spaces_linter()
+
+  expect_lint("a=b = 1", list("Put spaces around all infix operators.", column_number = 2L), linter)
+  expect_no_lint("a = b = 1", linter)
+})
+
+test_that("default arguments are linted before an unbraced equals assignment", {
+  linter <- infix_spaces_linter()
+
+  expect_lint("function(x=1) a = 1", list("Put spaces around all infix operators.", column_number = 11L), linter)
+  expect_no_lint("function(x = 1) a = 1", linter)
+  expect_no_lint("function(x=1) a = 1", infix_spaces_linter(exclude_operators = "EQ_FORMALS"))
+})
+
+test_that("string and NULL names on missing arguments require spaces", {
+  linter <- infix_spaces_linter()
+
+  expect_lint('alist("a"=)', list("Put spaces around all infix operators.", column_number = 10L), linter)
+  expect_lint("alist(NULL=)", list("Put spaces around all infix operators.", column_number = 11L), linter)
+  expect_no_lint('alist("a" = )', linter)
+  expect_no_lint("alist(NULL = )", linter)
+})
+
 test_that("exclude_operators works", {
   lint_msg <- rex::rex("Put spaces around all infix operators.")
 
