@@ -189,8 +189,7 @@ lint_dir <- function(path = ".", ...,
 
   exclusions <- normalize_exclusions(
     exclusions,
-    root = path,
-    pattern = pattern
+    root = path
   )
 
   # normalize_path ensures names(exclusions) and files have the same names for the same files.
@@ -253,11 +252,17 @@ lint_dir <- function(path = ".", ...,
 }
 
 drop_excluded <- function(files, exclusions) {
-  to_exclude <- vapply(
-    files,
-    \(file) file %in% names(exclusions) && is_excluded_file(exclusions[[file]]),
-    logical(1L)
-  )
+  if (length(files) == 0L || length(exclusions) == 0L) {
+    return(files)
+  }
+  full_patterns <- names(exclusions)[vapply(exclusions, is_excluded_file, logical(1L))]
+  if (length(full_patterns) == 0L) {
+    return(files)
+  }
+  to_exclude <- logical(length(files))
+  for (pat in full_patterns) {
+    to_exclude <- to_exclude | grepl(glob_to_regex(pat), files, perl = TRUE)
+  }
   files[!to_exclude]
 }
 

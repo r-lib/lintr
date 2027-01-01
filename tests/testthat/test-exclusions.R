@@ -440,3 +440,318 @@ test_that("directory exclusions preserve per-linter and per-line filters and uni
     0L
   )
 })
+
+test_that("recursive ** globstar exclusions match across arbitrary directory depths (#2172)", {
+  tmp <- withr::local_tempdir()
+  dir.create(file.path(tmp, "R"))
+  dir.create(file.path(tmp, "vignettes", "articles", "deep"), recursive = TRUE)
+
+  rmd_code <- trim_some("
+    ---
+    title: test
+    ---
+
+    ```{r}
+    library(stats)
+    x = foo(1)
+    library(utils)
+    ```
+  ")
+  r_code <- trim_some("
+    library(stats)
+    x = foo(1)
+    library(utils)
+  ")
+
+  writeLines(rmd_code, file.path(tmp, "README.Rmd"))
+  writeLines(rmd_code, file.path(tmp, "vignettes", "intro.Rmd"))
+  writeLines(rmd_code, file.path(tmp, "vignettes", "articles", "deep", "nested.Rmd"))
+  writeLines(r_code, file.path(tmp, "R", "code.R"))
+
+  linters <- list(library_call_linter(), assignment_linter())
+
+  # **/*.Rmd matches root and arbitrarily nested .Rmd files for library_call_linter only
+  writeLines(
+    'exclusions: list("**/*.Rmd" = list(library_call_linter = Inf))',
+    file.path(tmp, ".lintr")
+  )
+  lints <- lint_dir(tmp, linters = linters)
+  df <- as.data.frame(lints)
+  expect_identical(
+    sort(df$filename[df$linter == "library_call_linter"]),
+    "R/code.R"
+  )
+  expect_identical(
+    sort(df$filename[df$linter == "assignment_linter"]),
+    c("R/code.R", "README.Rmd", "vignettes/articles/deep/nested.Rmd", "vignettes/intro.Rmd")
+  )
+
+  # Scoped vignettes/**/*.Rmd matches under vignettes/ but not root README.Rmd
+  writeLines(
+    'exclusions: list("vignettes/**/*.Rmd" = list(library_call_linter = Inf))',
+    file.path(tmp, ".lintr")
+  )
+  scoped_df <- as.data.frame(lint_dir(tmp, linters = linters))
+  expect_identical(
+    sort(scoped_df$filename[scoped_df$linter == "library_call_linter"]),
+    c("R/code.R", "README.Rmd")
+  )
+
+  # Full-file exclusion via **/*.Rmd skips all .Rmd files; trailing /** skips subtree
+  expect_identical(
+    unique(names(lint_dir(tmp, linters = linters, exclusions = list("**/*.Rmd"), parse_settings = FALSE))),
+    "R/code.R"
+  )
+  expect_identical(
+    sort(unique(names(lint_dir(tmp, linters = linters, exclusions = list("vignettes/**"), parse_settings = FALSE)))),
+    c("R/code.R", "README.Rmd")
+  )
+
+  # Consecutive **/** and inline ** inside a segment work cleanly
+  expect_identical(
+    sort(unique(names(
+      lint_dir(tmp, linters = linters, exclusions = list("vignettes/**/**/nested.Rmd"), parse_settings = FALSE)
+    ))),
+    c("R/code.R", "README.Rmd", "vignettes/intro.Rmd")
+  )
+  expect_identical(
+    sort(unique(names(
+      lint_dir(tmp, linters = linters, exclusions = list("vignettes/**.Rmd"), parse_settings = FALSE)
+    ))),
+    c("R/code.R", "README.Rmd")
+  )
+})
+
+test_that("single-segment * globs stay root-anchored (#2172)", {
+  tmp <- withr::local_tempdir()
+  dir.create(file.path(tmp, "R", "sub"), recursive = TRUE)
+
+  writeLines("x = 1", file.path(tmp, "dev.R"))
+  writeLines("x = 1", file.path(tmp, "R", "pkg.R"))
+  writeLines("x = 1", file.path(tmp, "R", "sub", "deep.R"))
+
+  # *.R excludes only root-level dev.R, not R/pkg.R or R/sub/deep.R
+  expect_identical(
+    sort(unique(names(lint_dir(
+      tmp,
+      linters = assignment_linter(),
+      exclusions = list("*.R"),
+      parse_settings = FALSE
+    )))),
+    c("R/pkg.R", "R/sub/deep.R")
+  )
+
+  # R/*.R excludes R/pkg.R, not R/sub/deep.R
+  expect_identical(
+    sort(unique(names(lint_dir(
+      tmp,
+      linters = assignment_linter(),
+      exclusions = list("R/*.R"),
+      parse_settings = FALSE
+    )))),
+    c("R/sub/deep.R", "dev.R")
+  )
+
+  # Empty exclusions list works cleanly
+  expect_length(lint_dir(tmp, linters = assignment_linter(), exclusions = list(), parse_settings = FALSE), 3L)
+})
+
+test_that("?, character classes [...], and regex metacharacters work in exclusion globs (#2172)", {
+  tmp <- withr::local_tempdir()
+  files <- c("file_1.R", "file_2.R", "file_3.R", "file_10.R", "file_].R", "file_[1.R", "a+b(1).R")
+  for (f in files) {
+    writeLines("x = 1", file.path(tmp, f))
+  }
+
+  remaining <- function(exclusions) {
+    sort(unique(names(lint_dir(
+      tmp,
+      linters = assignment_linter(),
+      exclusions = exclusions,
+      parse_settings = FALSE
+    ))))
+  }
+
+  expect_identical(remaining(list("file_?.R")), c("a+b(1).R", "file_10.R", "file_[1.R"))
+  expect_identical(remaining(list("file_[12].R")), c("a+b(1).R", "file_10.R", "file_3.R", "file_[1.R", "file_].R"))
+  expect_identical(remaining(list("file_[!1].R")), c("a+b(1).R", "file_1.R", "file_10.R", "file_[1.R"))
+  expect_identical(remaining(list("file_[^12].R")), c("a+b(1).R", "file_1.R", "file_10.R", "file_2.R", "file_[1.R"))
+  # Leading ']' inside [...] is literal
+  expect_identical(remaining(list("file_[]1].R")), c("a+b(1).R", "file_10.R", "file_2.R", "file_3.R", "file_[1.R"))
+  # Unclosed '[' and regex metacharacters match literally without error
+  expect_identical(
+    remaining(list("file_[1.R", "a+b(1).R")),
+    c("file_1.R", "file_10.R", "file_2.R", "file_3.R", "file_].R")
+  )
+})
+
+test_that("directory exclusions preserve per-linter and per-line filters (#2172)", {
+  tmp <- withr::local_tempdir()
+  dir.create(file.path(tmp, "vignettes", "sub"), recursive = TRUE)
+  dir.create(file.path(tmp, "R"))
+
+  code <- c("x = 1", "y = 'a'")
+  writeLines(code, file.path(tmp, "vignettes", "a.R"))
+  writeLines(code, file.path(tmp, "vignettes", "sub", "b.R"))
+  writeLines(code, file.path(tmp, "R", "c.R"))
+
+  linters <- list(assignment_linter(), quotes_linter())
+
+  # Per-linter directory exclusion only suppresses assignment_linter inside vignettes/
+  df <- as.data.frame(lint_dir(
+    tmp,
+    linters = linters,
+    exclusions = list(vignettes = list(assignment_linter = Inf)),
+    parse_settings = FALSE
+  ))
+  expect_identical(unique(df$filename[df$linter == "assignment_linter"]), "R/c.R")
+  expect_identical(
+    sort(unique(df$filename[df$linter == "quotes_linter"])),
+    c("R/c.R", "vignettes/a.R", "vignettes/sub/b.R")
+  )
+
+  # Per-line directory exclusion only suppresses line 1 inside vignettes/
+  df_lines <- as.data.frame(lint_dir(
+    tmp,
+    linters = linters,
+    exclusions = list("vignettes/" = 1L),
+    parse_settings = FALSE
+  ))
+  expect_identical(
+    df_lines$line_number[df_lines$filename == "vignettes/a.R"],
+    c(2L, 2L)
+  )
+  expect_identical(
+    df_lines$line_number[df_lines$filename == "vignettes/sub/b.R"],
+    c(2L, 2L)
+  )
+})
+
+test_that("multiple matching exclusion rules union cleanly (#2172)", {
+  tmp <- withr::local_tempdir()
+  dir.create(file.path(tmp, "vignettes"))
+  writeLines(c("x = 1", "y = 'a'"), file.path(tmp, "vignettes", "a.R"))
+
+  linters <- list(assignment_linter(), quotes_linter())
+  # Matching both a glob (suppressing quotes_linter) and a specific file line (suppressing line 1)
+  df <- as.data.frame(lint_dir(
+    tmp,
+    linters = linters,
+    exclusions = list(
+      "**/*.R" = list(quotes_linter = Inf),
+      "vignettes/a.R" = 1L
+    ),
+    parse_settings = FALSE
+  ))
+  expect_shape(df, nrow = 1L)
+  expect_identical(df$linter, "assignment_linter")
+  expect_identical(df$line_number, 2L)
+
+  # Full-directory exclusion unions with a line-level file exclusion to exclude the whole file
+  expect_length(
+    lint_dir(
+      tmp,
+      linters = linters,
+      exclusions = list("vignettes", "vignettes/a.R" = 1L),
+      parse_settings = FALSE
+    ),
+    0L
+  )
+})
+
+test_that("exclusion path canonicalization handles dots, slashes, tilde, roots, and virtual files (#2172)", {
+  tmp <- withr::local_tempdir()
+  dir.create(file.path(tmp, "R"))
+  writeLines("x = 1", file.path(tmp, "R", "a.R"))
+
+  # Relative ./, .., trailing slash, and backslash separators normalize identically
+  expect_length(
+    lint_dir(
+      tmp,
+      linters = assignment_linter(),
+      exclusions = list("./R/../R\\a.R"),
+      parse_settings = FALSE
+    ),
+    0L
+  )
+
+  # Virtual non-existent file matches config glob exclusions
+  writeLines(
+    'exclusions: list("**/*.Rmd" = list(assignment_linter = Inf))',
+    file.path(tmp, ".lintr")
+  )
+  expect_length(
+    lint(
+      file.path(tmp, "vignettes", "unsaved.Rmd"),
+      text = "```{r}\nx = 1\n```\n",
+      linters = assignment_linter(),
+      parse_settings = TRUE
+    ),
+    0L
+  )
+
+  # Tilde expansion works on virtual paths without touching $HOME
+  expect_length(
+    lint(
+      "~/nonexistent_lintr_glob_dir/a.R",
+      text = "x = 1\n",
+      linters = assignment_linter(),
+      exclusions = list("~/nonexistent_lintr_glob_dir/*.R")
+    ),
+    0L
+  )
+
+  # Root-anchored absolute globstar and filesystem root patterns work cleanly
+  root_prefix <- sub("^((?://|[A-Za-z]:/|/)).*$", "\\1", normalize_path(tmp), perl = TRUE)
+  expect_length(
+    lint(
+      file.path(tmp, "R", "a.R"),
+      linters = assignment_linter(),
+      exclusions = list(paste0(root_prefix, "**/*.R")),
+      parse_settings = FALSE
+    ),
+    0L
+  )
+  expect_length(
+    lint(
+      file.path(tmp, "R", "a.R"),
+      linters = assignment_linter(),
+      exclusions = list(root_prefix),
+      parse_settings = FALSE
+    ),
+    0L
+  )
+  expect_length(
+    lint(
+      file.path(tmp, "R", "a.R"),
+      linters = assignment_linter(),
+      exclusions = list(paste0(root_prefix, "**")),
+      parse_settings = FALSE
+    ),
+    0L
+  )
+})
+
+test_that("virtual file glob exclusions resolve symlinks in existing ancestor directories (#2172)", {
+  skip_on_os("windows")
+
+  parent <- withr::local_tempdir()
+  real_proj <- file.path(parent, "real_proj")
+  sym_proj <- file.path(parent, "sym_proj")
+  dir.create(real_proj)
+  expect_true(file.symlink(real_proj, sym_proj))
+
+  writeLines(
+    'exclusions: list("**/*.Rmd" = list(assignment_linter = Inf))',
+    file.path(real_proj, ".lintr")
+  )
+  expect_length(
+    lint(
+      file.path(sym_proj, "nonexistent_dir", "unsaved.Rmd"),
+      text = "```{r}\nx = 1\n```\n",
+      linters = assignment_linter(),
+      parse_settings = TRUE
+    ),
+    0L
+  )
+})

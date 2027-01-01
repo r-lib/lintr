@@ -30,9 +30,12 @@
 #'   "   a character vector of files to exclude or a vector of lines to exclude.",
 #'   "",
 #'   "   Note also that:",
-#'   "   1. All paths are interpreted as globs ([Sys.glob()]), so that e.g. `*` does pattern expansion.",
-#'   "   2. Directory paths apply to all files beneath them, including for linter-specific or line-specific",
-#'   "      exclusions. When multiple exclusion rules match the same file, their exclusions are unioned.",
+#'   "   1. Paths support glob patterns: `*` matches within a single path segment, `?` matches a single character,",
+#'   "      `[...]` matches character classes, and `**` matches zero or more directories recursively.",
+#'   "      Patterns are anchored to the config file directory (or `path` / working directory when supplied directly).",
+#'   "   2. Directory paths (and globs matching directories) apply to all files beneath them, including for",
+#'   "      linter-specific or line-specific exclusions. When multiple exclusion rules match the same file,",
+#'   "      their exclusions are unioned.",
 #'   "   3. For `exclusions` provided _via_ a config file, all paths are taken as",
 #'   "      relative _to the config file itself_, not the path where `lint()` is run.",
 #'   NULL
@@ -52,7 +55,8 @@ exclude <- function(lints, exclusions = settings$exclusions, linter_names = NULL
 
   # Source exclusions use already-normalized paths from source_expression$filename.
   config_exclusions <- normalize_exclusions(exclusions)
-  exclusions <- c(source_exclusions, config_exclusions) |>
+  matched_config <- match_exclusions(filenames, config_exclusions)
+  exclusions <- c(source_exclusions, matched_config) |>
     remove_file_duplicates() |>
     remove_linter_duplicates() |>
     remove_line_duplicates()
@@ -231,67 +235,27 @@ add_exclusions <- function(exclusions, lines, linters_string, exclude_linter_sep
 #' Normalize lint exclusions
 #'
 #' @param x Exclusion specification
-#'  - A character vector of filenames or directories relative to `root`. Interpreted as globs, see [Sys.glob()].
-#'  - A named list of integers specifying lines to be excluded per file
-#'  - A named list of named lists specifying linters and lines to be excluded for the linters per file.
+#'  - A character vector of filenames, directories, or glob patterns relative to `root`.
+#'    Supports `*`, `?`, `[...]`, and recursive `**` globstar anchored to `root`.
+#'  - A named list of integers specifying lines to be excluded per file or pattern
+#'  - A named list of named lists specifying linters and lines to be excluded for the linters per file or pattern.
 #' @param root Character vector of base directories for relative filename resolution.
-#' @param pattern If non-NULL, only exclude files in excluded directories if they match
-#'   `pattern`. Passed to [list.files()] if a directory is excluded.
 #'
-#' @return A named list of file exclusions.
-#'   The names of the list specify the filenames to be excluded.
+#' @return A named list of normalized exclusion entries.
+#'   The names of the list specify canonicalized absolute file, directory, or glob patterns.
 #'
-#' Each file exclusion is a possibly named list containing line numbers to exclude, or the sentinel `Inf` for
-#'   completely excluded files. If the an entry is named, the exclusions only take effect for the linter with
+#' Each entry is a possibly named list containing line numbers to exclude, or the sentinel `Inf` for
+#'   completely excluded files. If an entry is named, the exclusions only take effect for the linter with
 #'   the same name.
 #'
 #' @keywords internal
-normalize_exclusions <- function(x,
-                                 root = getwd(),
-                                 pattern = NULL) {
+normalize_exclusions <- function(x, root = getwd()) {
   if (is.null(x) || length(x) <= 0L) {
     return(list())
   }
 
   x <- validate_and_coerce_exclusions(as.list(x))
-
-  paths <- names(x)
-  rel_path <- !is_fs_absolute_path(paths)
-  if (any(rel_path)) {
-    roots <- unique(root)
-    times <- ifelse(rel_path, length(roots), 1L)
-    x <- rep(x, times)
-    paths <- rep(paths, times)
-    rel_path <- rep(rel_path, times)
-    paths[rel_path] <- join_path(rep_len(roots, sum(rel_path)), paths[rel_path])
-    names(x) <- paths
-  }
-
-  globbed_paths <- lapply(paths, Sys.glob)
-  n_files <- lengths(globbed_paths)
-  x <- rep(x, n_files)
-  paths <- unlist(globbed_paths)
-  names(x) <- paths
-
-  is_dir <- dir.exists(paths)
-  if (any(is_dir)) {
-    dir_entries <- x[is_dir]
-    x <- x[!is_dir]
-    dir_files <- lapply(
-      names(dir_entries),
-      function(dir) {
-        files <- list.files(dir, pattern = pattern, recursive = TRUE)
-        if (length(files) > 0L) file.path(dir, files) else character()
-      }
-    )
-    dir_exclusions <- rep(dir_entries, lengths(dir_files))
-    names(dir_exclusions) <- unlist(dir_files, use.names = FALSE)
-    x <- c(x, dir_exclusions)
-  }
-
-  paths <- names(x)
-  x <- x[file.exists(paths)] # remove exclusions for non-existing files
-  names(x) <- normalize_path(names(x)) # get full path for remaining files
+  names(x) <- normalize_exclusion_paths(names(x), root = root)
   x |>
     remove_empty() |>
     remove_file_duplicates() |>
@@ -385,6 +349,223 @@ is_fs_absolute_path <- function(path) {
     logical(1L),
     USE.NAMES = FALSE
   )
+}
+
+# Split an absolute forward-slash path into its root prefix ("/", "//", or "C:/") and remainder.
+split_path_root <- function(path) {
+  m <- regexpr("^(?://|[A-Za-z]:/|/)", path, perl = TRUE)
+  prefix_len <- attr(m, "match.length", exact = TRUE)
+  list(
+    prefix = substr(path, 1L, prefix_len),
+    rest = substring(path, prefix_len + 1L)
+  )
+}
+
+# Resolve symlinks and short names on the deepest existing ancestor so virtual/non-existent
+# paths under symlinked directories (e.g. macOS /var -> /private/var) match normalized patterns.
+normalize_existing_prefix <- function(path) {
+  if (file.exists(path)) {
+    return(normalize_path(path, mustWork = TRUE))
+  }
+  cur <- path
+  tail_parts <- character()
+  while (!file.exists(cur) && !identical(dirname(cur), cur)) {
+    tail_parts <- c(basename(cur), tail_parts)
+    cur <- dirname(cur)
+  }
+  norm_cur <- sub("/+$", "", normalize_path(cur, mustWork = FALSE))
+  paste(c(norm_cur, tail_parts), collapse = "/")
+}
+
+can_collapse_parent <- function(out) {
+  n <- length(out)
+  n > 0L && out[[n]] != ".." && !has_glob_meta(out[[n]])
+}
+
+collapse_dot_segments <- function(segs) {
+  segs <- segs[nzchar(segs) & segs != "."]
+  out <- character()
+  for (seg in segs) {
+    if (seg == ".." && can_collapse_parent(out)) {
+      out <- out[-length(out)]
+    } else {
+      out <- c(out, seg)
+    }
+  }
+  out
+}
+
+canonicalize_pattern_path <- function(path) {
+  parts <- split_path_root(path)
+  prefix <- parts$prefix
+  out <- collapse_dot_segments(strsplit(parts$rest, "/", fixed = TRUE)[[1L]])
+  if (length(out) == 0L) {
+    return(prefix)
+  }
+
+  glob_idx <- which(has_glob_meta(out))
+  if (length(glob_idx) == 0L) {
+    static_end <- length(out)
+  } else {
+    static_end <- glob_idx[[1L]] - 1L
+  }
+  if (static_end > 0L) {
+    static_path <- paste0(prefix, paste(out[seq_len(static_end)], collapse = "/"))
+    norm_static <- normalize_existing_prefix(static_path)
+    norm_static <- sub("(?<=[^/:])/+$", "", norm_static, perl = TRUE)
+    if (static_end == length(out)) {
+      return(norm_static)
+    }
+    return(file.path(norm_static, paste(out[(static_end + 1L):length(out)], collapse = "/")))
+  }
+
+  paste0(prefix, paste(out, collapse = "/"))
+}
+
+normalize_exclusion_paths <- function(paths, root) {
+  paths <- gsub("\\", "/", paths, fixed = TRUE)
+  has_tilde <- startsWith(paths, "~")
+  if (any(has_tilde)) {
+    paths[has_tilde] <- gsub("\\", "/", path.expand(paths[has_tilde]), fixed = TRUE)
+  }
+
+  is_abs <- is_absolute_path(paths) | startsWith(paths, "//")
+  if (!all(is_abs)) {
+    norm_root <- sub("/+$", "", normalize_existing_prefix(normalize_path(root, mustWork = FALSE)))
+    paths[!is_abs] <- file.path(norm_root, paths[!is_abs])
+  }
+
+  vapply(paths, canonicalize_pattern_path, character(1L), USE.NAMES = FALSE)
+}
+
+parse_glob_char_class <- function(chars, i, n) {
+  k <- i + 1L
+  negated <- k <= n && chars[k] %in% c("!", "^")
+  if (negated) {
+    k <- k + 1L
+  }
+  # A ']' immediately after '[' or '[!' / '[^' is a literal member of the class.
+  if (k <= n && chars[k] == "]") {
+    k <- k + 1L
+  }
+  while (k <= n && chars[k] != "]") {
+    k <- k + 1L
+  }
+  if (k > n) {
+    return(list(regex = "\\[", next_i = i + 1L))
+  }
+  content_start <- i + 1L + as.integer(negated)
+  content <- paste(chars[content_start:(k - 1L)], collapse = "")
+  content <- gsub("\\", "\\\\", content, fixed = TRUE)
+  if (negated) {
+    regex <- paste0("[^", content, "/]")
+  } else {
+    regex <- paste0("(?!/)[", content, "]")
+  }
+  list(regex = regex, next_i = k + 1L)
+}
+
+glob_segment_to_regex <- function(seg) {
+  chars <- strsplit(seg, "", fixed = TRUE)[[1L]]
+  n <- length(chars)
+  out <- character(n)
+  out_i <- 0L
+  i <- 1L
+  while (i <= n) {
+    ch <- chars[i]
+    out_i <- out_i + 1L
+    switch(ch,
+      "*" = {
+        j <- i
+        while (j < n && chars[j + 1L] == "*") {
+          j <- j + 1L
+        }
+        if (j > i) {
+          out[out_i] <- ".*"
+        } else {
+          out[out_i] <- "[^/]*"
+        }
+        i <- j + 1L
+      },
+      "?" = {
+        out[out_i] <- "[^/]"
+        i <- i + 1L
+      },
+      "[" = {
+        parsed <- parse_glob_char_class(chars, i, n)
+        out[out_i] <- parsed$regex
+        i <- parsed$next_i
+      },
+      {
+        if (ch %in% c(".", "+", "(", ")", "{", "}", "^", "$", "|", "\\", "]")) {
+          out[out_i] <- paste0("\\", ch)
+        } else {
+          out[out_i] <- ch
+        }
+        i <- i + 1L
+      }
+    )
+  }
+  paste(out[seq_len(out_i)], collapse = "")
+}
+
+# Convert a canonicalized absolute glob/file/directory pattern into a PCRE regex.
+# Trailing "(?:/.*)?$" lets directory patterns (and globs matching directories) match files beneath them.
+glob_to_regex <- function(pattern) {
+  parts <- split_path_root(pattern)
+  prefix <- parts$prefix
+  segs <- strsplit(parts$rest, "/", fixed = TRUE)[[1L]]
+  # Collapse consecutive "**" segments to prevent catastrophic backtracking.
+  is_globstar <- segs == "**"
+  if (any(is_globstar)) {
+    keep <- !is_globstar | c(TRUE, !is_globstar[-length(is_globstar)])
+    segs <- segs[keep]
+    is_globstar <- is_globstar[keep]
+  }
+
+  n <- length(segs)
+  rx_parts <- character()
+  for (i in seq_len(n)) {
+    if (is_globstar[i]) {
+      if (i == n) {
+        next
+      }
+      sep <- if (length(rx_parts) > 0L) "/" else ""
+      rx_parts <- c(rx_parts, paste0(sep, "(?:[^/]+/)*"))
+    } else {
+      seg_rx <- glob_segment_to_regex(segs[i])
+      sep <- if (length(rx_parts) > 0L && !is_globstar[i - 1L]) "/" else ""
+      rx_parts <- c(rx_parts, paste0(sep, seg_rx))
+    }
+  }
+
+  if (length(rx_parts) == 0L) {
+    return(paste0("^", prefix, ".*$"))
+  }
+  paste0("^", prefix, paste(rx_parts, collapse = ""), "(?:/.*)?$")
+}
+
+match_exclusions <- function(filenames, config_exclusions) {
+  if (length(config_exclusions) == 0L) {
+    return(list())
+  }
+  norm_filenames <- vapply(filenames, normalize_existing_prefix, character(1L), USE.NAMES = FALSE)
+  patterns <- names(config_exclusions)
+  matched_vals <- vector("list", length(patterns))
+  matched_names <- vector("list", length(patterns))
+  for (j in seq_along(patterns)) {
+    hits <- grep(glob_to_regex(patterns[j]), norm_filenames, perl = TRUE)
+    if (length(hits) > 0L) {
+      matched_vals[[j]] <- rep_len(list(config_exclusions[[j]]), length(hits))
+      matched_names[[j]] <- filenames[hits]
+    }
+  }
+  res <- unlist(matched_vals, recursive = FALSE, use.names = FALSE)
+  if (length(res) == 0L) {
+    return(list())
+  }
+  names(res) <- unlist(matched_names, use.names = FALSE)
+  res
 }
 
 # Combines file exclusions for identical files.
