@@ -20,6 +20,9 @@ Load the relevant domain skill from `.agents/skills/` before starting work:
   Whenever asked to review a PR (including a bare GitHub PR URL), branch, commit,
   or commit chain, delegate to the `pr-reviewer` subagent rather than reviewing
   inline.
+  After calling `invoke_subagent("pr-reviewer", ...)`, immediately end your turn
+  with no further tool calls (do not also read the diff, load skills, run R
+  checks, or poll `manage_subagents`/`schedule`); wait for its reply.
 - **Multi-reviewer fan-out**: When asked to launch multiple (3–5+) reviewer
   subagents in parallel on a branch or commit chain, assign each subagent a
   distinct focus angle to avoid redundant findings:
@@ -57,9 +60,10 @@ Load the relevant domain skill from `.agents/skills/` before starting work:
     `stats::setNames`), import it via `@importFrom` in `R/lintr-package.R` and
     run `roxygen2::roxygenize()` rather than repeating `pkg::fun`.
 - **Self-linting & dogfooding (`.lintr.R`)**:
-  - Keep `{lintr}` 100% lint-free. Whenever a linter is added or tightened,
-    dogfood it across `R/` and `tests/testthat/` and fix any newly triggered
-    violations in the same change.
+  - Keep `{lintr}` 100% lint-free on touched files. Only dogfood across the
+    entire repo (`lint_dir("R", ...)` / `lint_dir("tests/testthat", ...)`) when
+    adding a new linter or tightening a linter rule (skip repo-wide dogfooding
+    for test-only, message-only, or utility refactors).
   - Never write contorted code or `assign(..., envir = parent.frame())` just to
     bypass `cyclocomp_linter()` or `object_usage_linter()`. Extract a named
     helper function or store state on an existing environment.
@@ -96,10 +100,11 @@ ad-hoc string or XML manipulation:
   - The cache automatically resolves replacement/setter calls (`foo(x) <- 1` and
     `x |> foo() <- 1` are indexed under `"foo<-"`) and unquotes backticked or
     string-literal function calls.
-- **`xp_is_setter_call()` (`R/xp_utils.R`), `xml_find_lgl_()` & `unwrap_parens()` (`R/xml_utils.R`)**:
+- **`xp_is_setter_call()` (`R/xp_utils.R`), `xml_find_lgl_()`, `unwrap_parens()` & `strip_comments_from_subtree()` (`R/xml_utils.R`)**:
   Use `xp_is_setter_call()` in XPath or `xml_find_lgl_()` to test node
-  predicates, and `unwrap_parens()` to strip enclosing parentheses. Never
-  compare `xml2` nodesets using `nodes1 %in% nodes2`.
+  predicates, `unwrap_parens()` to strip enclosing parentheses, and
+  `strip_comments_from_subtree()` to strip `<COMMENT>` nodes on small candidate
+  nodesets. Never compare `xml2` nodesets using `nodes1 %in% nodes2`.
 - **Shared tables & namespace caching (`R/shared_constants.R`, `R/object_overwrite_linter.R`)**:
   Reuse `infix_metadata` for infix token/operator metadata and factory-time
   namespace caching (`with_namespace_cache` / `object_overwrite_linter()`)
@@ -154,7 +159,10 @@ ad-hoc string or XML manipulation:
      `Rscript -e "pkgload::load_all(); print(lint('R/<name>.R')); print(lint('tests/testthat/test-<name>.R'))"`
   3. If roxygen comments, exports, or imports changed, regenerate docs:
      `Rscript -e "roxygen2::roxygenize()"`
-- **Optional `.dev/` CI validation scripts** (run via `callr::rscript(".dev/<script>.R")`):
+- **Optional `.dev/` CI validation scripts** (full-suite pre-PR CI checks via
+  `callr::rscript(".dev/<script>.R")`; do **not** run during read-only reviews
+  or small single-file edits; `.dev/lint_metadata_test.R` temporarily edits
+  `R/lint.R` on disk and runs all ~100 linter test files):
   - `.dev/unused_helpers_test.R`: Checks that all unexported objects in `R/`
     have internal callers.
   - `.dev/roxygen_test.R`: Verifies `man/*.Rd` output is idempotent across

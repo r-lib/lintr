@@ -30,6 +30,10 @@ following architectural conventions in `R/extract.R`:
   `.Rtex`) or indented code chunks (`chunks[["indents"]] > 0L`), replace prefix
   characters or strip uniform chunk indentation carefully so column offsets and
   `indentation_linter()` diagnostics remain accurate.
+- **Guard against `NA` propagation in line-level linters**: When linters inspect
+  extracted lines, guard boolean masks with `!is.na(line) & ...` so masked
+  non-R lines stay `FALSE` (allowing clean consecutive logic like
+  `diff(is_bad) == 0L` across non-code gaps).
 
 ## 2. Chunk Bounds & `eval=FALSE` Filtering
 
