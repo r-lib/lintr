@@ -19,7 +19,8 @@ exclude(
 
 \item{linter_names}{character vector of names of the active linters, used for parsing inline exclusions.}
 
-\item{logical_filenames}{optional named character vector mapping normalized filenames to logical (pre-symlink) paths.}
+\item{logical_filenames}{Optional named list mapping normalized filenames to character vectors of
+candidate logical (pre-symlink) paths.}
 
 \item{...}{additional arguments passed to \code{\link[=parse_exclusions]{parse_exclusions()}}}
 }

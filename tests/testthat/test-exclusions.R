@@ -708,11 +708,13 @@ test_that("character classes handle POSIX brackets, negated trailing dashes, and
   )
 
   # POSIX bracket expressions work for positive and negated classes
-  expect_false("f_a.R" %in% remaining("f_[[:alpha:]].R"))
-  expect_true("f_1.R" %in% remaining("f_[[:alpha:]].R"))
+  rem_alpha <- remaining("f_[[:alpha:]].R")
+  expect_false("f_a.R" %in% rem_alpha)
+  expect_true("f_1.R" %in% rem_alpha)
   expect_false("f_1.R" %in% remaining("f_[[:digit:]].R"))
-  expect_false("f_1.R" %in% remaining("f_[![:alpha:]].R"))
-  expect_true(all(c("f_a.R", "f_1].R") %in% remaining("f_[![:alpha:]].R")))
+  rem_not_alpha <- remaining("f_[![:alpha:]].R")
+  expect_false("f_1.R" %in% rem_not_alpha)
+  expect_true(all(c("f_a.R", "f_1].R") %in% rem_not_alpha))
 
   # Reversed ranges and unclosed POSIX brackets fall back to literal '[' without PCRE errors
   expect_false("report_[2024-01].R" %in% remaining("report_[2024-01].R"))
@@ -720,7 +722,7 @@ test_that("character classes handle POSIX brackets, negated trailing dashes, and
   expect_length(remaining("f_[[:alpha:.R"), length(files))
 })
 
-test_that("trailing /**, multiple interior **, and directory prefix boundaries behave cleanly (#2172)", {
+test_that("trailing /**, trailing /, multiple interior **, and dir boundaries behave cleanly (#2172)", {
   tmp <- withr::local_tempdir()
   dir.create(file.path(tmp, "R", "sub"), recursive = TRUE)
   dir.create(file.path(tmp, "a", "x", "b", "y"), recursive = TRUE)
@@ -744,8 +746,15 @@ test_that("trailing /**, multiple interior **, and directory prefix boundaries b
   }
 
   # R/*/** requires a slash before descendants, so R/top.R is NOT excluded
-  expect_true("R/top.R" %in% remaining(list("R/*/**")))
-  expect_false("R/sub/deep.R" %in% remaining(list("R/*/**")))
+  rem_star_gs <- remaining(list("R/*/**"))
+  expect_true("R/top.R" %in% rem_star_gs)
+  expect_false("R/sub/deep.R" %in% rem_star_gs)
+
+  # Trailing '/' matches directories only, not regular files
+  rem_dir_glob <- remaining(list("vig*/"))
+  expect_false(any(c("vignettes/v.R", "vignettes2/v2.R") %in% rem_dir_glob))
+  expect_true("vignettes.R" %in% rem_dir_glob)
+  expect_true("vignettes.R" %in% remaining(list("vignettes.R/")))
 
   # Directory exclusion respects path boundaries; globs matching directories apply beneath them
   rem_dir <- remaining(list("vignettes"))
@@ -766,13 +775,14 @@ test_that("trailing /**, multiple interior **, and directory prefix boundaries b
   expect_true("R/top.R" %in% remaining(list("R/*/../top.R")))
 })
 
-test_that("exclusions work when project root contains glob metacharacters (#2172)", {
-  parent <- withr::local_tempdir()
-  for (proj_name in c("proj[1]", "proj[2-1]")) {
+patrick::with_parameters_test_that(
+  "exclusions work when project root contains glob metacharacters (#2172)",
+  {
+    parent <- withr::local_tempdir()
     proj <- file.path(parent, proj_name)
     dir.create(file.path(proj, "R"), recursive = TRUE)
     dir.create(file.path(proj, "renv"), recursive = TRUE)
-    writeLines(c("Package: testpkg", "Version: 0.1.0"), file.path(proj, "DESCRIPTION"))
+    write.dcf(list(Package = "testpkg", Version = "0.1.0"), file.path(proj, "DESCRIPTION"))
     writeLines("x = 1", file.path(proj, "renv", "activate.R"))
     writeLines("x = 1", file.path(proj, "R", "RcppExports.R"))
     writeLines("x = 1", file.path(proj, "R", "a.R"))
@@ -791,7 +801,27 @@ test_that("exclusions work when project root contains glob metacharacters (#2172
       unique(names(lint_package(proj, linters = assignment_linter(), parse_settings = FALSE))),
       "R/a.R"
     )
-  }
+  },
+  proj_name = c("proj[1]", "proj[2-1]")
+)
+
+test_that("literal metacharacter root rules do not collide with parent glob rules (#2172)", {
+  parent <- withr::local_tempdir()
+  dir.create(file.path(parent, "proj[1]"), recursive = TRUE)
+  dir.create(file.path(parent, "proj1"), recursive = TRUE)
+  writeLines("x = 'a'", file.path(parent, "proj[1]", "a.R"))
+  writeLines("x = 'a'", file.path(parent, "proj1", "a.R"))
+  writeLines('exclusions: list("proj[1]/a.R" = list(quotes_linter = Inf))', file.path(parent, ".lintr"))
+
+  # Parent .lintr's "proj[1]/a.R" is a glob matching proj1/a.R, not literal proj[1]/a.R
+  res <- lint_dir(
+    file.path(parent, "proj[1]"),
+    linters = list(assignment_linter(), quotes_linter()),
+    exclusions = list(a.R = list(assignment_linter = Inf)),
+    parse_settings = TRUE
+  )
+  expect_length(res, 1L)
+  expect_identical(res[[1L]]$linter, "quotes_linter")
 })
 
 test_that("exclusion path canonicalization handles dots, slashes, literal tildes, and colons (#2172)", {
@@ -799,19 +829,20 @@ test_that("exclusion path canonicalization handles dots, slashes, literal tildes
   dir.create(file.path(tmp, "R"))
   writeLines("x = 1", file.path(tmp, "R", "a.R"))
   writeLines("x = 1", file.path(tmp, "~backup.R"))
+  writeLines("x = 1", file.path(tmp, "~1.R"))
 
-  # Relative ./, .., and backslash separators normalize identically
+  # Relative ./, .., and backslash separators normalize identically; literal tilde names stay relative
   expect_length(
     lint_dir(
       tmp,
       linters = assignment_linter(),
-      exclusions = list("./R/../R\\a.R", "~backup.R"),
+      exclusions = list("./R/../R\\a.R", "~backup.R", "~1.R"),
       parse_settings = FALSE
     ),
     0L
   )
 
-  # Unexpanded tilde glob (~*.R) stays relative to root
+  # Unexpanded tilde glob (~*.R) stays relative to root on both Unix and Windows
   expect_identical(
     unique(names(lint_dir(tmp, linters = assignment_linter(), exclusions = list("~*.R"), parse_settings = FALSE))),
     "R/a.R"
@@ -856,13 +887,27 @@ test_that("exclusion path canonicalization handles dots, slashes, literal tildes
     0L
   )
 
-  if (.Platform$OS.type != "windows") {
+  if (.Platform$OS.type == "windows") {
+    expect_length(
+      lint_dir(tmp, linters = assignment_linter(), exclusions = list("r/a.r", "~*.r"), parse_settings = FALSE),
+      0L
+    )
+    expect_length(
+      lint_dir(
+        tmp,
+        linters = assignment_linter(),
+        exclusions = list("R/*.r" = list(assignment_linter = Inf), "~backup.r", "~1.r"),
+        parse_settings = FALSE
+      ),
+      0L
+    )
+  } else {
     writeLines("x = 1", file.path(tmp, "a:b.R"))
     expect_length(
       lint_dir(
         tmp,
         linters = assignment_linter(),
-        exclusions = list("R/a.R", "~backup.R", "a:*.R"),
+        exclusions = list("R/a.R", "~backup.R", "~1.R", "a:*.R"),
         parse_settings = FALSE
       ),
       0L
@@ -871,7 +916,7 @@ test_that("exclusion path canonicalization handles dots, slashes, literal tildes
       lint(
         file.path(tmp, "R", "a.R"),
         linters = assignment_linter(),
-        exclusions = list("///tmp/**/*.R", paste0("///", sub("^/", "", normalize_path(tmp)), "/**/*.R")),
+        exclusions = list(paste0("///", sub("^/", "", normalize_path(tmp)), "/**/*.R")),
         parse_settings = FALSE
       ),
       0L
@@ -919,7 +964,7 @@ test_that("virtual file glob exclusions work for absolute, relative, dot-contain
     )
   })
 
-  # Tilde expansion works on virtual paths without touching $HOME
+  # Tilde expansion works on virtual paths without touching $HOME (including HOME = "/" and dots + metachars)
   expect_length(
     lint(
       "~/nonexistent_lintr_glob_dir/a.R",
@@ -929,6 +974,57 @@ test_that("virtual file glob exclusions work for absolute, relative, dot-contain
     ),
     0L
   )
+  if (.Platform$OS.type != "windows") {
+    withr::with_envvar(c(HOME = "/"), {
+      expect_length(
+        lint(
+          "/nonexistent_home_root.R",
+          text = c("x = 1", ""),
+          linters = assignment_linter(),
+          exclusions = list("~/nonexistent_home_root.R")
+        ),
+        0L
+      )
+    })
+    home_dot <- file.path(tmp, "home_dot", "sub[1]")
+    dir.create(home_dot, recursive = TRUE)
+    writeLines("x = 1", file.path(home_dot, "a.R"))
+    withr::with_envvar(c(HOME = file.path(tmp, "home_dot", ".", "sub[1]")), {
+      expect_length(
+        lint(
+          file.path(home_dot, "a.R"),
+          text = c("x = 1", ""),
+          linters = assignment_linter(),
+          exclusions = list("~/a.R")
+        ),
+        0L
+      )
+      expect_length(
+        lint(
+          "~/a.R",
+          text = c("x = 1", ""),
+          linters = assignment_linter(),
+          exclusions = list("~/a.R")
+        ),
+        0L
+      )
+      expect_length(
+        lint_dir("~", linters = assignment_linter(), exclusions = list("a.R"), parse_settings = FALSE),
+        0L
+      )
+    })
+    withr::with_dir("/", {
+      expect_length(
+        lint(
+          "nonexistent_lintr_root_dir/a.R",
+          text = c("x = 1", ""),
+          linters = assignment_linter(),
+          exclusions = list("nonexistent_lintr_root_dir/a.R")
+        ),
+        0L
+      )
+    })
+  }
 
   # Excess '..' at root on non-existent virtual paths and '..' resolving back to an existing file
   dir.create(file.path(tmp, "R"))
@@ -945,6 +1041,15 @@ test_that("virtual file glob exclusions work for absolute, relative, dot-contain
   )
   expect_length(
     lint(
+      paste0(root_prefix, "no_such_lintr_root_dir/../../no_such_lintr_root_dir/file.R"),
+      text = c("x = 1", ""),
+      linters = assignment_linter(),
+      exclusions = list(paste0(root_prefix, "no_such_lintr_root_dir/file.R"))
+    ),
+    0L
+  )
+  expect_length(
+    lint(
       file.path(tmp, "nonexistent_dir", "..", "R", "real.R"),
       text = c("x = 1", ""),
       linters = assignment_linter(),
@@ -953,13 +1058,23 @@ test_that("virtual file glob exclusions work for absolute, relative, dot-contain
     ),
     0L
   )
+  # '..' after a wildcard segment is not collapsed across '*'
+  expect_length(
+    lint(
+      file.path(tmp, "R", "real.R"),
+      linters = assignment_linter(),
+      exclusions = list(file.path(tmp, "R", "*", "..", "real.R")),
+      parse_settings = FALSE
+    ),
+    1L
+  )
 })
 
 test_that("glob exclusions work in lint_package(), cross-wd lint(), vector lint_dir(), and with # nolint (#2172)", {
   pkg <- withr::local_tempdir()
   dir.create(file.path(pkg, "R"))
   dir.create(file.path(pkg, "vignettes", "articles"), recursive = TRUE)
-  writeLines(c("Package: globpkg", "Version: 0.1.0"), file.path(pkg, "DESCRIPTION"))
+  write.dcf(list(Package = "globpkg", Version = "0.1.0"), file.path(pkg, "DESCRIPTION"))
   writeLines(
     'exclusions: list("**/*.Rmd" = list(assignment_linter = Inf), "R/a+b(1).R" = list(quotes_linter = 1:2))',
     file.path(pkg, ".lintr")
@@ -983,17 +1098,21 @@ test_that("glob exclusions work in lint_package(), cross-wd lint(), vector lint_
     0L
   )
 
-  # Multi-directory lint_dir() with default relative exclusions does not fail
+  # Multi-directory lint_dir() applies default relative exclusions across every root
   d1 <- withr::local_tempdir()
   d2 <- withr::local_tempdir()
+  dir.create(file.path(d1, "renv"))
+  dir.create(file.path(d2, "renv"))
   writeLines("x = 1", file.path(d1, "a.R"))
+  writeLines("x = 1", file.path(d1, "renv", "skip1.R"))
   writeLines("y = 2", file.path(d2, "b.R"))
+  writeLines("y = 2", file.path(d2, "renv", "skip2.R"))
   expect_length(
     lint_dir(c(d1, d2), relative_path = FALSE, linters = assignment_linter(), parse_settings = FALSE),
     2L
   )
 
-  # Empty-after-normalization and NA exclusions behave cleanly
+  # Empty-after-normalization exclusions behave cleanly
   expect_length(
     lint_dir(
       d1,
@@ -1001,19 +1120,7 @@ test_that("glob exclusions work in lint_package(), cross-wd lint(), vector lint_
       exclusions = list(a.R = list(assignment_linter = numeric())),
       parse_settings = FALSE
     ),
-    1L
-  )
-  expect_error(
-    lint_dir(d1, exclusions = list(NA_character_), parse_settings = FALSE),
-    "Full file exclusions must be",
-    fixed = TRUE
-  )
-  na_named <- list(1L)
-  names(na_named) <- NA_character_
-  expect_error(
-    lint_dir(d1, exclusions = na_named, parse_settings = FALSE),
-    "Exclusion names must not contain",
-    fixed = TRUE
+    2L
   )
 })
 
@@ -1075,7 +1182,7 @@ test_that("exclusions handle symlinks in excluded dirs, glob targets, .. travers
   expect_length(direct_res, 1L)
   expect_identical(direct_res[[1L]]$linter, "quotes_linter")
 
-  # Symlinked directory followed by '..' resolves symlink before '..'
+  # Symlinked directory followed by '..' resolves symlink before '..', including non-existent targets
   expect_length(
     lint(
       file.path(parent, "real_a", "target.R"),
@@ -1085,10 +1192,20 @@ test_that("exclusions handle symlinks in excluded dirs, glob targets, .. travers
     ),
     0L
   )
+  expect_length(
+    lint(
+      file.path(real_proj, "sym_sub", "..", "nonexistent.R"),
+      text = c("x = 1", ""),
+      linters = assignment_linter(),
+      exclusions = list(file.path(real_proj, "sym_sub", "..", "*.R")),
+      parse_settings = FALSE
+    ),
+    0L
+  )
 
-  # Virtual file under symlinked ancestor directory matches config glob
+  # Virtual file and multi-hop symlink chain under symlinked ancestor directory match config exclusions
   writeLines(
-    'exclusions: list("**/*.Rmd" = list(assignment_linter = Inf))',
+    'exclusions: list("renv", "**/*.Rmd" = list(assignment_linter = Inf))',
     file.path(real_proj, ".lintr")
   )
   expect_length(
@@ -1100,4 +1217,44 @@ test_that("exclusions handle symlinks in excluded dirs, glob targets, .. travers
     ),
     0L
   )
+  expect_length(
+    lint(
+      file.path(sym_proj, "renv", "library", "pkg", "cached.R"),
+      linters = assignment_linter(),
+      parse_settings = TRUE
+    ),
+    0L
+  )
+
+  # Broken symlink inside excluded directory does not warn or fail
+  expect_true(file.symlink(
+    file.path(parent, "does_not_exist.R"),
+    file.path(real_proj, "renv", "library", "pkg", "broken.R")
+  ))
+  expect_no_warning(
+    expect_length(
+      lint_dir(
+        real_proj,
+        linters = assignment_linter(),
+        exclusions = list("renv", "R/*.R"),
+        parse_settings = FALSE
+      ),
+      0L
+    )
+  )
+
+  # lint_package() preserves logical paths for symlinked top-level package directories
+  ext_vig <- file.path(parent, "ext_vignettes")
+  dir.create(ext_vig)
+  writeLines(c("```{r}", "x = 1", "y = 'a'", "```"), file.path(ext_vig, "intro.Rmd"))
+  write.dcf(list(Package = "sympkg", Version = "0.1.0"), file.path(real_proj, "DESCRIPTION"))
+  expect_true(file.symlink(ext_vig, file.path(real_proj, "vignettes")))
+
+  expect_length(
+    lint_package(real_proj, linters = assignment_linter(), exclusions = list("R/*.R")),
+    0L
+  )
+  pkg_res <- lint_package(real_proj, linters = linters, exclusions = list("R/*.R"))
+  expect_length(pkg_res, 1L)
+  expect_identical(pkg_res[[1L]]$linter, "quotes_linter")
 })

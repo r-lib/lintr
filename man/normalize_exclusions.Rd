@@ -11,19 +11,15 @@ normalize_exclusions(x, root = getwd())
 \itemize{
 \item A character vector of filenames, directories, or glob patterns relative to \code{root}.
 Supports \code{*}, \verb{?}, \verb{[...]}, and recursive \verb{**} globstar anchored to \code{root}.
-\item A named list of integers specifying lines to be excluded per file or pattern
+\item A named list of integers specifying lines to be excluded per file or pattern.
 \item A named list of named lists specifying linters and lines to be excluded for the linters per file or pattern.
 }}
 
 \item{root}{Character vector of base directories for relative filename resolution.}
 }
 \value{
-A named list of normalized exclusion entries.
-The names of the list specify canonicalized absolute file, directory, or glob patterns.
-
-Each entry is a possibly named list containing line numbers to exclude, or the sentinel \code{Inf} for
-completely excluded files. If an entry is named, the exclusions only take effect for the linter with
-the same name.
+A \code{lintr_exclusions} list of compiled exclusion rules, each containing a literal canonical \code{base} path,
+an optional relative PCRE \code{regex} (\code{NULL} for static paths), a \code{dir_only} flag, and the per-file exclusion \code{value}.
 }
 \description{
 Normalize lint exclusions

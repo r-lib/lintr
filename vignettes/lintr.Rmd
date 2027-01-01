@@ -474,7 +474,7 @@ Exclusion paths support glob patterns anchored to the `.lintr` directory (or the
 - `[...]` matches character classes (use `[!...]` or `[^...]` to negate).
 - `**` matches zero or more directories recursively.
 
-For example, to disable `library_call_linter` in all `.Rmd` files anywhere in a project while keeping `"*.R"` limited to root-level scripts:
+For example, to disable `library_call_linter` in all `.Rmd` files anywhere in a project while excluding only root-level scripts with `"*.R"`:
 
 ``` r
 exclusions: list(
