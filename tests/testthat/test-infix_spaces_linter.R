@@ -70,7 +70,7 @@ test_that("The three `=` are all linted", {
   expect_lint("foo(x=1)", lint_msg, linter)
 })
 
-test_that("chained equals assignments require spaces", { # nofuzz
+test_that("chained equals assignments require spaces", {
   linter <- infix_spaces_linter()
 
   expect_lint("a=b = 1", list("Put spaces around all infix operators.", column_number = 2L), linter)
