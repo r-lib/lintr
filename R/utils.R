@@ -28,13 +28,10 @@ flatten_lints <- function(x) {
 # Flatten arbitrarily nested lists of `class` objects without descending into
 # the S3 objects themselves (which are also lists).
 flatten_list <- function(x, class) {
-  if (length(x) == 0L) {
-    return(list())
-  }
   if (inherits(x, class)) {
     return(list(x))
   }
-  if (!is.list(x)) {
+  if (length(x) == 0L || !is.list(x)) {
     return(list())
   }
   is_flat <- TRUE
@@ -45,13 +42,13 @@ flatten_list <- function(x, class) {
     }
   }
   if (is_flat) {
-    if (!is.null(names(x))) {
-      names(x) <- NULL
+    if (!is.null(attr(x, "names", exact = TRUE))) {
+      attr(x, "names") <- NULL
     }
     return(x)
   }
 
-  unlist(lapply(x, flatten_list, class = class), recursive = FALSE, use.names = FALSE)
+  unlist(lapply(x, flatten_list, class = class), recursive = FALSE, use.names = FALSE) %||% list()
 }
 
 fix_names <- function(x, default) {
