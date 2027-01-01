@@ -467,7 +467,7 @@ exclusions: list(
 
 ### Excluding files with glob patterns
 
-Exclusion paths support glob patterns anchored to the `.lintr` directory (or the `path` / working directory when passed directly to `lint_dir()` or `lint()`):
+Exclusion paths support glob patterns anchored to the `.lintr` directory (or the package root / `path` / working directory when passed directly to `lint_package()`, `lint_dir()`, or `lint()`):
 
 - `*` matches any sequence of characters within a single path segment.
 - `?` matches any single character within a path segment.

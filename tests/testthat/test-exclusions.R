@@ -657,51 +657,167 @@ test_that("multiple matching exclusion rules union cleanly (#2172)", {
     ),
     0L
   )
+
+  # Overlapping line-number globs for the same linter union their lines
+  writeLines(c("x = 1", "y = 2", "z = 3", "w = 4"), file.path(tmp, "vignettes", "lines.R"))
+  df_overlap <- as.data.frame(lint_dir(
+    tmp,
+    linters = assignment_linter(),
+    exclusions = list(
+      "vignettes/a.R",
+      "**/*.R" = list(assignment_linter = 1L:2L),
+      "vignettes/*.R" = list(assignment_linter = 2L:3L)
+    ),
+    parse_settings = FALSE
+  ))
+  expect_identical(df_overlap$line_number, 4L)
 })
 
-test_that("exclusion path canonicalization handles dots, slashes, tilde, roots, and virtual files (#2172)", {
+test_that("character classes handle POSIX brackets, negated trailing dashes, and invalid ranges (#2172)", {
+  tmp <- withr::local_tempdir()
+  files <- c(
+    "f_a.R", "f_1.R", "f_-.R", "f_ .R", "f_#.R",
+    "f_+.R", "f_,.R", "f_1].R", "report_[2024-01].R"
+  )
+  for (f in files) {
+    writeLines("x = 1", file.path(tmp, f))
+  }
+
+  remaining <- function(pat) {
+    sort(unique(names(lint_dir(
+      tmp,
+      linters = assignment_linter(),
+      exclusions = list(pat),
+      parse_settings = FALSE
+    ))))
+  }
+
+  # Negated trailing '-' does not form a PCRE range with '/'
+  expect_identical(
+    remaining("f_[!a-].R"),
+    c("f_-.R", "f_1].R", "f_a.R", "report_[2024-01].R")
+  )
+  expect_identical(
+    remaining("f_[!+-].R"),
+    c("f_+.R", "f_-.R", "f_1].R", "report_[2024-01].R")
+  )
+  expect_true("f_-.R" %in% remaining("f_[!.-].R"))
+  expect_identical(
+    remaining("f_[! -].R"),
+    c("f_ .R", "f_-.R", "f_1].R", "report_[2024-01].R")
+  )
+
+  # POSIX bracket expressions work for positive and negated classes
+  expect_false("f_a.R" %in% remaining("f_[[:alpha:]].R"))
+  expect_true("f_1.R" %in% remaining("f_[[:alpha:]].R"))
+  expect_false("f_1.R" %in% remaining("f_[[:digit:]].R"))
+  expect_false("f_1.R" %in% remaining("f_[![:alpha:]].R"))
+  expect_true(all(c("f_a.R", "f_1].R") %in% remaining("f_[![:alpha:]].R")))
+
+  # Reversed ranges and unclosed POSIX brackets fall back to literal '[' without PCRE errors
+  expect_false("report_[2024-01].R" %in% remaining("report_[2024-01].R"))
+  expect_length(remaining("f_[z-a].R"), length(files))
+  expect_length(remaining("f_[[:alpha:.R"), length(files))
+})
+
+test_that("trailing /**, multiple interior **, and directory prefix boundaries behave cleanly (#2172)", {
+  tmp <- withr::local_tempdir()
+  dir.create(file.path(tmp, "R", "sub"), recursive = TRUE)
+  dir.create(file.path(tmp, "a", "x", "b", "y"), recursive = TRUE)
+  dir.create(file.path(tmp, "vignettes"))
+  dir.create(file.path(tmp, "vignettes2"))
+
+  writeLines("x = 1", file.path(tmp, "R", "top.R"))
+  writeLines("x = 1", file.path(tmp, "R", "sub", "deep.R"))
+  writeLines("x = 1", file.path(tmp, "a", "x", "b", "y", "deep.R"))
+  writeLines("x = 1", file.path(tmp, "vignettes", "v.R"))
+  writeLines("x = 1", file.path(tmp, "vignettes2", "v2.R"))
+  writeLines("x = 1", file.path(tmp, "vignettes.R"))
+
+  remaining <- function(exclusions) {
+    sort(unique(names(lint_dir(
+      tmp,
+      linters = assignment_linter(),
+      exclusions = exclusions,
+      parse_settings = FALSE
+    ))))
+  }
+
+  # R/*/** requires a slash before descendants, so R/top.R is NOT excluded
+  expect_true("R/top.R" %in% remaining(list("R/*/**")))
+  expect_false("R/sub/deep.R" %in% remaining(list("R/*/**")))
+
+  # Directory exclusion respects path boundaries; globs matching directories apply beneath them
+  rem_dir <- remaining(list("vignettes"))
+  expect_false("vignettes/v.R" %in% rem_dir)
+  expect_true(all(c("vignettes2/v2.R", "vignettes.R") %in% rem_dir))
+
+  rem_glob_dir <- remaining(list("vig*" = list(assignment_linter = Inf)))
+  expect_false(any(c("vignettes/v.R", "vignettes2/v2.R", "vignettes.R") %in% rem_glob_dir))
+
+  # Multi-segment non-globstar glob ("vig*/v*.R") matches subdirectories cleanly
+  rem_multi_seg <- remaining(list("vig*/v*.R"))
+  expect_false(any(c("vignettes/v.R", "vignettes2/v2.R") %in% rem_multi_seg))
+  expect_true("vignettes.R" %in% rem_multi_seg)
+
+  # Multiple interior ** and *** collapse cleanly; '..' after a glob segment is not collapsed
+  expect_false("a/x/b/y/deep.R" %in% remaining(list("a/**/b/**/*.R")))
+  expect_false("a/x/b/y/deep.R" %in% remaining(list("a/***/b/***/deep.R")))
+  expect_true("R/top.R" %in% remaining(list("R/*/../top.R")))
+})
+
+test_that("exclusions work when project root contains glob metacharacters (#2172)", {
+  parent <- withr::local_tempdir()
+  for (proj_name in c("proj[1]", "proj[2-1]")) {
+    proj <- file.path(parent, proj_name)
+    dir.create(file.path(proj, "R"), recursive = TRUE)
+    dir.create(file.path(proj, "renv"), recursive = TRUE)
+    writeLines(c("Package: testpkg", "Version: 0.1.0"), file.path(proj, "DESCRIPTION"))
+    writeLines("x = 1", file.path(proj, "renv", "activate.R"))
+    writeLines("x = 1", file.path(proj, "R", "RcppExports.R"))
+    writeLines("x = 1", file.path(proj, "R", "a.R"))
+
+    # Default renv exclusion and plain/glob exclusions all work without PCRE errors
+    expect_identical(
+      sort(unique(names(lint_dir(proj, linters = assignment_linter(), parse_settings = FALSE)))),
+      c("R/RcppExports.R", "R/a.R")
+    )
+    expect_length(
+      lint_dir(proj, linters = assignment_linter(), exclusions = list("renv", "**/*.R"), parse_settings = FALSE),
+      0L
+    )
+    # Default R/RcppExports.R exclusion in lint_package() works too
+    expect_identical(
+      unique(names(lint_package(proj, linters = assignment_linter(), parse_settings = FALSE))),
+      "R/a.R"
+    )
+  }
+})
+
+test_that("exclusion path canonicalization handles dots, slashes, literal tildes, and colons (#2172)", {
   tmp <- withr::local_tempdir()
   dir.create(file.path(tmp, "R"))
   writeLines("x = 1", file.path(tmp, "R", "a.R"))
+  writeLines("x = 1", file.path(tmp, "~backup.R"))
 
-  # Relative ./, .., trailing slash, and backslash separators normalize identically
+  # Relative ./, .., and backslash separators normalize identically
   expect_length(
     lint_dir(
       tmp,
       linters = assignment_linter(),
-      exclusions = list("./R/../R\\a.R"),
+      exclusions = list("./R/../R\\a.R", "~backup.R"),
       parse_settings = FALSE
     ),
     0L
   )
 
-  # Virtual non-existent file matches config glob exclusions
-  writeLines(
-    'exclusions: list("**/*.Rmd" = list(assignment_linter = Inf))',
-    file.path(tmp, ".lintr")
-  )
-  expect_length(
-    lint(
-      file.path(tmp, "vignettes", "unsaved.Rmd"),
-      text = "```{r}\nx = 1\n```\n",
-      linters = assignment_linter(),
-      parse_settings = TRUE
-    ),
-    0L
+  # Unexpanded tilde glob (~*.R) stays relative to root
+  expect_identical(
+    unique(names(lint_dir(tmp, linters = assignment_linter(), exclusions = list("~*.R"), parse_settings = FALSE))),
+    "R/a.R"
   )
 
-  # Tilde expansion works on virtual paths without touching $HOME
-  expect_length(
-    lint(
-      "~/nonexistent_lintr_glob_dir/a.R",
-      text = "x = 1\n",
-      linters = assignment_linter(),
-      exclusions = list("~/nonexistent_lintr_glob_dir/*.R")
-    ),
-    0L
-  )
-
-  # Root-anchored absolute globstar and filesystem root patterns work cleanly
+  # Root-anchored absolute globstar, filesystem root, excess .., and triple slashes work cleanly
   root_prefix <- sub("^((?://|[A-Za-z]:/|/)).*$", "\\1", normalize_path(tmp), perl = TRUE)
   expect_length(
     lint(
@@ -730,17 +846,247 @@ test_that("exclusion path canonicalization handles dots, slashes, tilde, roots, 
     ),
     0L
   )
+  expect_length(
+    lint(
+      file.path(tmp, "R", "a.R"),
+      linters = assignment_linter(),
+      exclusions = list(paste0(root_prefix, "../../**/*.R")),
+      parse_settings = FALSE
+    ),
+    0L
+  )
+
+  if (.Platform$OS.type != "windows") {
+    writeLines("x = 1", file.path(tmp, "a:b.R"))
+    expect_length(
+      lint_dir(
+        tmp,
+        linters = assignment_linter(),
+        exclusions = list("R/a.R", "~backup.R", "a:*.R"),
+        parse_settings = FALSE
+      ),
+      0L
+    )
+    expect_length(
+      lint(
+        file.path(tmp, "R", "a.R"),
+        linters = assignment_linter(),
+        exclusions = list("///tmp/**/*.R", paste0("///", sub("^/", "", normalize_path(tmp)), "/**/*.R")),
+        parse_settings = FALSE
+      ),
+      0L
+    )
+  }
 })
 
-test_that("virtual file glob exclusions resolve symlinks in existing ancestor directories (#2172)", {
+test_that("virtual file glob exclusions work for absolute, relative, dot-containing, and tilde paths (#2172)", {
+  tmp <- withr::local_tempdir()
+  writeLines(
+    'exclusions: list("**/*.Rmd" = list(assignment_linter = Inf), "vignettes/unsaved.R")',
+    file.path(tmp, ".lintr")
+  )
+  rmd_lines <- c("```{r}", "x = 1", "```", "")
+
+  # Absolute virtual path in non-existent subdirectory
+  expect_length(
+    lint(
+      file.path(tmp, "vignettes", "unsaved.Rmd"),
+      text = rmd_lines,
+      linters = assignment_linter(),
+      parse_settings = TRUE
+    ),
+    0L
+  )
+
+  # Relative virtual path in non-existent subdirectory, plus '.' and '..' in non-existent tails
+  withr::with_dir(tmp, {
+    expect_length(
+      lint("vignettes/unsaved.Rmd", text = rmd_lines, linters = assignment_linter(), parse_settings = TRUE),
+      0L
+    )
+    expect_length(
+      lint("vignettes/./unsaved.R", text = c("x = 1", ""), linters = assignment_linter(), parse_settings = TRUE),
+      0L
+    )
+    expect_length(
+      lint(
+        "vignettes/../vignettes/unsaved.R",
+        text = c("x = 1", ""),
+        linters = assignment_linter(),
+        parse_settings = TRUE
+      ),
+      0L
+    )
+  })
+
+  # Tilde expansion works on virtual paths without touching $HOME
+  expect_length(
+    lint(
+      "~/nonexistent_lintr_glob_dir/a.R",
+      text = c("x = 1", ""),
+      linters = assignment_linter(),
+      exclusions = list("~/nonexistent_lintr_glob_dir/*.R")
+    ),
+    0L
+  )
+
+  # Excess '..' at root on non-existent virtual paths and '..' resolving back to an existing file
+  dir.create(file.path(tmp, "R"))
+  writeLines("x = 1", file.path(tmp, "R", "real.R"))
+  root_prefix <- sub("^((?://|[A-Za-z]:/|/)).*$", "\\1", normalize_path(tmp), perl = TRUE)
+  expect_length(
+    lint(
+      paste0(root_prefix, "no_such_lintr_root_dir/file.R"),
+      text = c("x = 1", ""),
+      linters = assignment_linter(),
+      exclusions = list(paste0(root_prefix, "../no_such_lintr_root_dir/file.R"))
+    ),
+    0L
+  )
+  expect_length(
+    lint(
+      file.path(tmp, "nonexistent_dir", "..", "R", "real.R"),
+      text = c("x = 1", ""),
+      linters = assignment_linter(),
+      exclusions = list(file.path(tmp, "R", "real.R")),
+      parse_settings = FALSE
+    ),
+    0L
+  )
+})
+
+test_that("glob exclusions work in lint_package(), cross-wd lint(), vector lint_dir(), and with # nolint (#2172)", {
+  pkg <- withr::local_tempdir()
+  dir.create(file.path(pkg, "R"))
+  dir.create(file.path(pkg, "vignettes", "articles"), recursive = TRUE)
+  writeLines(c("Package: globpkg", "Version: 0.1.0"), file.path(pkg, "DESCRIPTION"))
+  writeLines(
+    'exclusions: list("**/*.Rmd" = list(assignment_linter = Inf), "R/a+b(1).R" = list(quotes_linter = 1:2))',
+    file.path(pkg, ".lintr")
+  )
+  writeLines(c("```{r}", "x = 1", "```"), file.path(pkg, "vignettes", "articles", "intro.Rmd"))
+  writeLines(c("x = 'a' # nolint: assignment_linter.", "y <- 'b'"), file.path(pkg, "R", "a+b(1).R"))
+
+  linters <- list(assignment_linter(), quotes_linter())
+
+  # lint_package() from package root and from R/ subdir
+  expect_length(lint_package(pkg, linters = linters), 0L)
+  expect_length(withr::with_dir(file.path(pkg, "R"), lint_package(".", linters = linters)), 0L)
+
+  # Direct lint() invoked from a different working directory picks up .lintr ** glob
+  other_wd <- withr::local_tempdir()
+  expect_length(
+    withr::with_dir(
+      other_wd,
+      lint(file.path(pkg, "vignettes", "articles", "intro.Rmd"), linters = assignment_linter())
+    ),
+    0L
+  )
+
+  # Multi-directory lint_dir() with default relative exclusions does not fail
+  d1 <- withr::local_tempdir()
+  d2 <- withr::local_tempdir()
+  writeLines("x = 1", file.path(d1, "a.R"))
+  writeLines("y = 2", file.path(d2, "b.R"))
+  expect_length(
+    lint_dir(c(d1, d2), relative_path = FALSE, linters = assignment_linter(), parse_settings = FALSE),
+    2L
+  )
+
+  # Empty-after-normalization and NA exclusions behave cleanly
+  expect_length(
+    lint_dir(
+      d1,
+      linters = assignment_linter(),
+      exclusions = list(a.R = list(assignment_linter = numeric())),
+      parse_settings = FALSE
+    ),
+    1L
+  )
+  expect_error(
+    lint_dir(d1, exclusions = list(NA_character_), parse_settings = FALSE),
+    "Full file exclusions must be",
+    fixed = TRUE
+  )
+  na_named <- list(1L)
+  names(na_named) <- NA_character_
+  expect_error(
+    lint_dir(d1, exclusions = na_named, parse_settings = FALSE),
+    "Exclusion names must not contain",
+    fixed = TRUE
+  )
+})
+
+test_that("exclusions handle symlinks in excluded dirs, glob targets, .. traversal, and virtual paths (#2172)", {
   skip_on_os("windows")
 
   parent <- withr::local_tempdir()
+  cache_pkg <- file.path(parent, "global_renv_cache", "pkg")
   real_proj <- file.path(parent, "real_proj")
   sym_proj <- file.path(parent, "sym_proj")
-  dir.create(real_proj)
+  dir.create(cache_pkg, recursive = TRUE)
+  dir.create(file.path(real_proj, "renv", "library", "pkg"), recursive = TRUE)
+  dir.create(file.path(real_proj, "R"), recursive = TRUE)
+  dir.create(file.path(parent, "real_a", "sub"), recursive = TRUE)
+
+  writeLines(c("x = 1", "y = 'a'"), file.path(cache_pkg, "cached.R"))
+  writeLines("y <- 2", file.path(real_proj, "R", "ok.R"))
+  writeLines("x = 1", file.path(parent, "real_a", "target.R"))
+
+  expect_true(file.symlink(
+    file.path(cache_pkg, "cached.R"),
+    file.path(real_proj, "renv", "library", "pkg", "cached.R")
+  ))
+  expect_true(file.symlink(file.path(cache_pkg, "cached.R"), file.path(real_proj, "R", "link.R")))
+  expect_true(file.symlink(file.path(parent, "real_a", "sub"), file.path(real_proj, "sym_sub")))
   expect_true(file.symlink(real_proj, sym_proj))
 
+  # Symlink inside renv/library/ is excluded by default renv exclusion, and R/*.R excludes R/link.R
+  expect_length(
+    lint_dir(
+      real_proj,
+      linters = assignment_linter(),
+      exclusions = list("renv", "R/*.R"),
+      parse_settings = FALSE
+    ),
+    0L
+  )
+
+  # Per-linter glob applies to symlinked file in both lint_dir() and direct lint()
+  linters <- list(assignment_linter(), quotes_linter())
+  dir_res <- lint_dir(
+    real_proj,
+    linters = linters,
+    exclusions = list("renv", "R/*.R" = list(assignment_linter = Inf)),
+    parse_settings = FALSE
+  )
+  expect_length(dir_res, 1L)
+  expect_identical(dir_res[[1L]]$linter, "quotes_linter")
+
+  direct_res <- withr::with_dir(
+    real_proj,
+    lint(
+      "R/link.R",
+      linters = linters,
+      exclusions = list("R/*.R" = list(assignment_linter = Inf)),
+      parse_settings = FALSE
+    )
+  )
+  expect_length(direct_res, 1L)
+  expect_identical(direct_res[[1L]]$linter, "quotes_linter")
+
+  # Symlinked directory followed by '..' resolves symlink before '..'
+  expect_length(
+    lint(
+      file.path(parent, "real_a", "target.R"),
+      linters = assignment_linter(),
+      exclusions = list(file.path(real_proj, "sym_sub", "..", "target.R")),
+      parse_settings = FALSE
+    ),
+    0L
+  )
+
+  # Virtual file under symlinked ancestor directory matches config glob
   writeLines(
     'exclusions: list("**/*.Rmd" = list(assignment_linter = Inf))',
     file.path(real_proj, ".lintr")
@@ -748,7 +1094,7 @@ test_that("virtual file glob exclusions resolve symlinks in existing ancestor di
   expect_length(
     lint(
       file.path(sym_proj, "nonexistent_dir", "unsaved.Rmd"),
-      text = "```{r}\nx = 1\n```\n",
+      text = c("```{r}", "x = 1", "```", ""),
       linters = assignment_linter(),
       parse_settings = TRUE
     ),
