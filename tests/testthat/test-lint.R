@@ -544,3 +544,59 @@ test_that("lint(filename, text=) detects missing terminal newline and caches it 
   cat("x <- 1\n", file = tmp)
   expect_length(lint(tmp, linters = linter, cache = cache_path), 0L)
 })
+
+test_that("lint() flattens nested, named, and non-list linter return values", {
+  make_lint <- function(source_expression, line_number) {
+    Lint(
+      filename = source_expression$filename,
+      line_number = line_number,
+      column_number = 1L,
+      type = "style",
+      message = sprintf("lint %d", line_number),
+      line = source_expression$file_lines[[line_number]]
+    )
+  }
+
+  nested_linter <- Linter(linter_level = "file", function(source_expression) {
+    inner_lints <- list(make_lint(source_expression, 2L))
+    class(inner_lints) <- "lints"
+    list(
+      a = list(make_lint(source_expression, 1L), NULL),
+      list(inner_lints),
+      NA
+    )
+  })
+  named_flat_linter <- Linter(linter_level = "file", function(source_expression) {
+    list(first = make_lint(source_expression, 1L))
+  })
+  single_linter <- Linter(linter_level = "file", \(source_expression) make_lint(source_expression, 1L))
+  empty_nested_linter <- Linter(linter_level = "file", \(source_expression) list(NULL, list(), list(NULL), NA))
+  non_list_linter <- Linter(linter_level = "file", \(source_expression) NA)
+
+  code <- c("x <- 1", "y <- 2")
+
+  nested_lints <- lint(text = code, linters = list(nested = nested_linter))
+  expect_s3_class(nested_lints, "lints")
+  expect_length(nested_lints, 2L)
+  expect_s3_class(nested_lints[[1L]], c("lint", "list"), exact = TRUE)
+  expect_null(attr(nested_lints, "names", exact = TRUE))
+  expect_identical(vapply(nested_lints, `[[`, character(1L), "message"), c("lint 1", "lint 2"))
+
+  named_lints <- lint(text = code, linters = list(named = named_flat_linter))
+  expect_s3_class(named_lints, "lints")
+  expect_length(named_lints, 1L)
+  expect_s3_class(named_lints[[1L]], c("lint", "list"), exact = TRUE)
+  expect_null(attr(named_lints, "names", exact = TRUE))
+  expect_identical(named_lints[[1L]]$message, "lint 1")
+
+  single_lints <- lint(text = code, linters = list(single = single_linter))
+  expect_s3_class(single_lints, "lints")
+  expect_length(single_lints, 1L)
+  expect_identical(single_lints[[1L]]$message, "lint 1")
+
+  empty_lints <- lint(text = code, linters = list(empty = empty_nested_linter))
+  expect_s3_class(empty_lints, "lints")
+  expect_length(empty_lints, 0L)
+
+  expect_length(lint(text = code, linters = list(non_list = non_list_linter)), 0L)
+})
