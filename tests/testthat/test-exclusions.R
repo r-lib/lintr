@@ -267,6 +267,14 @@ test_that("malformed exclusions abort informatively via public API evaluation", 
     "Full file exclusions must be.*character.*vectors of length 1"
   )
   expect_error(
+    lint_dir(path, exclusions = list(NA_character_)),
+    "Full file exclusions must be.*character.*vectors of length 1"
+  )
+  expect_error(
+    lint_dir(path, exclusions = stats::setNames(list(1L), NA_character_)),
+    "Exclusion names must not contain.*NA"
+  )
+  expect_error(
     lint_dir(path, exclusions = list(file.R = "bad_lines")),
     "Full line exclusions must be.*numeric.*or.*integer.*vectors"
   )
@@ -281,4 +289,98 @@ test_that("source exclusions work on non-existent identity file paths", {
     ),
     0L
   )
+})
+
+test_that("lint_dir() anchors relative exclusions across every directory in vector path", {
+  d1 <- withr::local_tempdir()
+  d2 <- withr::local_tempdir()
+  d3 <- withr::local_tempdir()
+  for (d in c(d1, d2, d3)) {
+    dir.create(file.path(d, "renv"))
+    dir.create(file.path(d, "packrat"))
+    writeLines("x = 1", file.path(d, "a.R"))
+    writeLines("x = 1", file.path(d, "renv", "skip.R"))
+    writeLines("x = 1", file.path(d, "packrat", "skip.R"))
+  }
+
+  expect_length(
+    lint_dir(
+      c(d1, d2, d3),
+      relative_path = FALSE,
+      linters = assignment_linter(),
+      exclusions = list("renv", "packrat", file.path(d3, "a.R")),
+      parse_settings = FALSE
+    ),
+    2L
+  )
+})
+
+test_that("filesystem absolute-path detection handles tilde filenames, colons, triple slashes, and virtual configs", {
+  tmp <- withr::local_tempdir()
+  dir.create(file.path(tmp, "R"))
+  writeLines("x = 1", file.path(tmp, "R", "a.R"))
+  writeLines("x = 1", file.path(tmp, "~backup.R"))
+  writeLines("x = 1", file.path(tmp, "~1.R"))
+
+  # Relative filenames starting with '~' (and globs like '~*.R') are treated as relative, not home paths
+  expect_identical(
+    unique(names(lint_dir(tmp, linters = assignment_linter(), exclusions = list("~*.R"), parse_settings = FALSE))),
+    "R/a.R"
+  )
+  expect_length(
+    lint_dir(
+      tmp,
+      linters = assignment_linter(),
+      exclusions = list("R/a.R", "~backup.R", "~1.R"),
+      parse_settings = FALSE
+    ),
+    0L
+  )
+
+  if (.Platform$OS.type != "windows") {
+    writeLines("x = 1", file.path(tmp, "a:b.R"))
+    expect_length(
+      lint_dir(
+        tmp,
+        linters = assignment_linter(),
+        exclusions = list("R/a.R", "~backup.R", "~1.R", "a:*.R"),
+        parse_settings = FALSE
+      ),
+      0L
+    )
+    expect_length(
+      lint(
+        file.path(tmp, "R", "a.R"),
+        linters = assignment_linter(),
+        exclusions = list(paste0("///", sub("^/", "", normalize_path(tmp)), "/R/a.R")),
+        parse_settings = FALSE
+      ),
+      0L
+    )
+    withr::with_envvar(c(HOME = tmp), {
+      expect_length(
+        lint(
+          file.path(tmp, "R", "a.R"),
+          linters = assignment_linter(),
+          exclusions = list("~/R/a.R"),
+          parse_settings = FALSE
+        ),
+        0L
+      )
+    })
+    withr::with_dir("/", {
+      res <- lint("nonexistent_lintr_root_dir/a.R", text = c("x = 1", ""), linters = assignment_linter())
+      expect_length(res, 1L)
+      expect_identical(res[[1L]]$filename, "/nonexistent_lintr_root_dir/a.R")
+    })
+  }
+
+  # Relative virtual paths discover .lintr in the project root even when subdirectories do not exist yet
+  writeLines("linters: linters_with_defaults(assignment_linter = NULL)", file.path(tmp, ".lintr"))
+  withr::with_dir(tmp, {
+    expect_length(
+      lint("vignettes/unsaved.Rmd", text = c("```{r}", "x = 1", "```", ""), parse_settings = TRUE),
+      0L
+    )
+  })
 })

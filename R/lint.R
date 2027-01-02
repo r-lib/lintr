@@ -48,6 +48,12 @@ lint <- function(filename, linters = NULL, ..., cache = FALSE, parse_settings = 
   needs_tempfile <- missing(filename) || !isTRUE(nzchar(filename)) || re_matches(filename, rex(newline))
   inline_data <- !is.null(text) || needs_tempfile
 
+  # Manually resolve relative virtual paths before settings discovery so find_config()
+  # can walk upward from non-existent subdirectories.
+  if (!needs_tempfile && !is.null(text)) {
+    filename <- resolve_virtual_filename(filename)
+  }
+
   if (parse_settings) {
     read_settings(filename)
     on.exit(reset_settings(), add = TRUE)
@@ -63,10 +69,6 @@ lint <- function(filename, linters = NULL, ..., cache = FALSE, parse_settings = 
     close(con)
   }
 
-  # manually normalize since normalizePath won't do so for non-existent file
-  if (!is.null(text) && !is_absolute_path(filename)) {
-    filename <- file.path(getwd(), filename)
-  }
   filename <- normalize_path(filename, mustWork = !inline_data) # to ensure a unique file in cache
   source_expressions <- get_source_expressions(filename, lines)
 
@@ -98,6 +100,13 @@ lint <- function(filename, linters = NULL, ..., cache = FALSE, parse_settings = 
 
   # simplify filename if inline
   zap_temp_filename(res, needs_tempfile)
+}
+
+resolve_virtual_filename <- function(filename) {
+  if (!is_fs_absolute_path(filename)) {
+    return(join_path(getwd(), filename))
+  }
+  filename
 }
 
 lint_impl_ <- function(linters, lint_cache, filename, source_expressions) {

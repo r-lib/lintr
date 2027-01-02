@@ -14,6 +14,8 @@
    + with `cache = TRUE`, now accounts for whether the input ends with a terminal newline, avoiding stale cache hits for `trailing_blank_lines_linter()` when a terminal newline is added or removed (REditorSupport/languageserver#772, @MichaelChirico).
    + reports a syntax error for R code whose parse error has a symbol as its call, such as `x |> f`, instead of failing with `object of type 'symbol' is not subsettable` (#3038, @taekop).
    + uses the supplied `text` rather than reading `filename` from disk for long strings, long symbols, and `#line` directives (#3248, @AdrianZhaoDev).
+   + resolves relative virtual `filename` paths before config discovery when `text` is supplied with `parse_settings = TRUE`, so `.lintr` files in parent directories are found even when subdirectories do not exist yet (@MichaelChirico).
+* `lint_dir()` applies relative `exclusions` to every directory when given a vector `path` instead of recycling them elementwise, and exclusion validation now rejects `NA` paths and `NA` names cleanly while distinguishing real filesystem roots from linter heuristics for relative filenames like `~backup.R` or `a:b.R` (@MichaelChirico).
 * `object_usage_linter()`:
    + reports the location of the offending call rather than the start of the pipeline or outer expression for call-level warnings like `unused argument` (#1936, @MichaelChirico).
    + reports the correct location for replacement function calls and backticked `` `foo<-` `` symbols rather than matching a getter or falling back to the outer expression (#2451, @MichaelChirico).

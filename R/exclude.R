@@ -232,7 +232,7 @@ add_exclusions <- function(exclusions, lines, linters_string, exclude_linter_sep
 #'  - A character vector of filenames or directories relative to `root`. Interpreted as globs, see [Sys.glob()].
 #'  - A named list of integers specifying lines to be excluded per file
 #'  - A named list of named lists specifying linters and lines to be excluded for the linters per file.
-#' @param root Base directory for relative filename resolution.
+#' @param root Character vector of base directories for relative filename resolution.
 #' @param pattern If non-NULL, only exclude files in excluded directories if they match
 #'   `pattern`. Passed to [list.files()] if a directory is excluded.
 #'
@@ -251,50 +251,26 @@ normalize_exclusions <- function(x,
     return(list())
   }
 
-  x <- as.list(x)
-  unnamed <- !nzchar(names2(x))
-  if (any(unnamed)) {
-    bad <- vapply(
-      seq_along(x),
-      function(i) {
-        unnamed[i] && (!is.character(x[[i]]) || length(x[[i]]) != 1L)
-      },
-      logical(1L)
-    )
-
-    if (any(bad)) {
-      cli_abort(c(
-        i = "Full file exclusions must be {.cls character} vectors of length 1.",
-        x = "Items at the following indices are not: {.val {which(bad)}}."
-      ))
-    }
-    # Normalize unnamed entries to list(<filename> = list(Inf), ...)
-    names(x)[unnamed] <- x[unnamed]
-    x[unnamed] <- rep_len(list(list(Inf)), sum(unnamed))
-  }
-
-  full_line_exclusions <- !vapply(x, is.list, logical(1L))
-
-  if (any(full_line_exclusions)) {
-    # must be integer or numeric vectors
-    are_numeric <- vapply(x, is.numeric, logical(1L))
-    bad <- full_line_exclusions & !are_numeric
-
-    if (any(bad)) {
-      cli_abort(c(
-        i = "Full line exclusions must be {.cls numeric} or {.cls integer} vectors.",
-        x = "Items at the following indices are not: {.val {which(bad)}}."
-      ))
-    }
-
-    # Normalize list(<filename> = c(<lines>)) to
-    # list(<filename> = list(c(<lines>)))
-    x[full_line_exclusions] <- lapply(x[full_line_exclusions], list)
-  }
+  x <- validate_and_coerce_exclusions(as.list(x))
 
   paths <- names(x)
-  rel_path <- !is_absolute_path(paths)
-  paths[rel_path] <- file.path(root, paths[rel_path])
+  rel_path <- !is_fs_absolute_path(paths)
+  if (any(rel_path)) {
+    roots <- unique(root)
+    x <- unlist(
+      lapply(seq_along(x), function(i) {
+        if (rel_path[i]) {
+          res <- rep_len(x[i], length(roots))
+          names(res) <- join_path(roots, paths[i])
+          res
+        } else {
+          x[i]
+        }
+      }),
+      recursive = FALSE
+    )
+    paths <- names(x)
+  }
 
   globbed_paths <- lapply(paths, Sys.glob)
   n_files <- lengths(globbed_paths)
@@ -334,6 +310,94 @@ normalize_exclusions <- function(x,
     remove_file_duplicates() |>
     remove_linter_duplicates() |>
     remove_line_duplicates()
+}
+
+validate_and_coerce_exclusions <- function(x) {
+  if (anyNA(names(x))) {
+    cli_abort(c(
+      i = "Exclusion names must not contain {.code NA}.",
+      x = "Items at the following indices have {.code NA} names: {.val {which(is.na(names(x)))}}."
+    ))
+  }
+
+  unnamed <- !nzchar(names2(x))
+  if (any(unnamed)) {
+    bad <- vapply(
+      seq_along(x),
+      function(i) {
+        unnamed[i] && (!is.character(x[[i]]) || length(x[[i]]) != 1L || is.na(x[[i]]))
+      },
+      logical(1L)
+    )
+
+    if (any(bad)) {
+      cli_abort(c(
+        i = "Full file exclusions must be {.cls character} vectors of length 1.",
+        x = "Items at the following indices are not: {.val {which(bad)}}."
+      ))
+    }
+    # Normalize unnamed entries to list(<filename> = list(Inf), ...)
+    names(x)[unnamed] <- x[unnamed]
+    x[unnamed] <- rep_len(list(list(Inf)), sum(unnamed))
+  }
+
+  full_line_exclusions <- !vapply(x, is.list, logical(1L))
+
+  if (any(full_line_exclusions)) {
+    # must be integer or numeric vectors
+    are_numeric <- vapply(x, is.numeric, logical(1L))
+    bad <- full_line_exclusions & !are_numeric
+
+    if (any(bad)) {
+      cli_abort(c(
+        i = "Full line exclusions must be {.cls numeric} or {.cls integer} vectors.",
+        x = "Items at the following indices are not: {.val {which(bad)}}."
+      ))
+    }
+
+    # Normalize list(<filename> = c(<lines>)) to
+    # list(<filename> = list(c(<lines>)))
+    x[full_line_exclusions] <- lapply(x[full_line_exclusions], list)
+  }
+
+  x
+}
+
+root_prefix_regex <- "^(?://(?!/)|[A-Za-z]:/|/+)"
+
+has_glob_meta <- function(x) {
+  grepl("[*?[]", x, perl = TRUE)
+}
+
+is_rooted_path <- function(path) {
+  grepl(root_prefix_regex, path, perl = TRUE)
+}
+
+join_path <- function(base, tail) {
+  sep <- ifelse(endsWith(base, "/"), "", "/")
+  paste0(base, sep, tail)
+}
+
+is_tilde_path <- function(path) {
+  if (!startsWith(path, "~")) {
+    return(FALSE)
+  }
+  tilde_head <- sub("/.*$", "", path)
+  # On Windows, R_ExpandFileName() expands '~' + any non-alpha char (e.g. '~*.R', '~1.R');
+  # only allow exact '~' on Windows, and never treat wildcard tilde heads as absolute.
+  if (has_glob_meta(tilde_head) || (.Platform$OS.type == "windows" && tilde_head != "~")) {
+    return(FALSE)
+  }
+  !identical(gsub("\\", "/", path.expand(tilde_head), fixed = TRUE), tilde_head)
+}
+
+is_fs_absolute_path <- function(path) {
+  vapply(
+    gsub("\\", "/", path, fixed = TRUE),
+    \(p) is_tilde_path(p) || is_rooted_path(p),
+    logical(1L),
+    USE.NAMES = FALSE
+  )
 }
 
 # Combines file exclusions for identical files.
