@@ -257,19 +257,12 @@ normalize_exclusions <- function(x,
   rel_path <- !is_fs_absolute_path(paths)
   if (any(rel_path)) {
     roots <- unique(root)
-    x <- unlist(
-      lapply(seq_along(x), function(i) {
-        if (rel_path[i]) {
-          res <- rep_len(x[i], length(roots))
-          names(res) <- join_path(roots, paths[i])
-          res
-        } else {
-          x[i]
-        }
-      }),
-      recursive = FALSE
-    )
-    paths <- names(x)
+    times <- ifelse(rel_path, length(roots), 1L)
+    x <- rep(x, times)
+    paths <- rep(paths, times)
+    rel_path <- rep(rel_path, times)
+    paths[rel_path] <- join_path(rep_len(roots, sum(rel_path)), paths[rel_path])
+    names(x) <- paths
   }
 
   globbed_paths <- lapply(paths, Sys.glob)
