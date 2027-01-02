@@ -266,12 +266,7 @@ normalize_exclusions <- function(x, root = getwd()) {
 
 compile_exclusions_list <- function(x, root) {
   raw_paths <- names(x)
-  is_abs <- vapply(
-    gsub("\\", "/", raw_paths, fixed = TRUE),
-    \(p) !is.null(expand_tilde_path(p)) || is_rooted_path(p),
-    logical(1L),
-    USE.NAMES = FALSE
-  )
+  is_abs <- is_fs_absolute_path(raw_paths)
   norm_roots <- NULL
   if (!all(is_abs)) {
     norm_roots <- unique(vapply(root, normalize_existing_prefix, character(1L), USE.NAMES = FALSE))
