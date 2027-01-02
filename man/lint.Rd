@@ -60,8 +60,8 @@ Pass \code{TRUE} explicitly to discover settings when using \verb{text=} with \c
 linting is being done ad hoc. When combined with \code{filename}, content comes from \code{text} (with a trailing \code{"\\n"} or
 \code{""} element indicating a terminal newline) while \code{filename} provides file identity.}
 
-\item{path}{For the base directory of the project (for \code{lint_dir()}) or
-package (for \code{lint_package()}).}
+\item{path}{Character vector of directories (for \code{lint_dir()}) or the single
+base directory of the package (for \code{lint_package()}).}
 
 \item{relative_path}{if \code{TRUE}, file paths are printed using their path relative to the base directory.
 If \code{FALSE}, use the full absolute path.}
@@ -81,7 +81,7 @@ An object of class \code{c("lints", "list")}, each element of which is a \code{"
 \description{
 \itemize{
 \item \code{lint()} lints a single file.
-\item \code{lint_dir()} lints all files in a directory.
+\item \code{lint_dir()} lints all files in one or more directories.
 \item \code{lint_package()} lints all likely locations for R files in a package, i.e.
 \verb{R/}, \verb{tests/}, \verb{inst/}, \verb{vignettes/}, \verb{data-raw/}, \verb{demo/}, and \verb{exec/}.
 }

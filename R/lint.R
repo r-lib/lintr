@@ -1,7 +1,7 @@
 #' Lint a file, directory, or package
 #'
 #' * `lint()` lints a single file.
-#' * `lint_dir()` lints all files in a directory.
+#' * `lint_dir()` lints all files in one or more directories.
 #' * `lint_package()` lints all likely locations for R files in a package, i.e.
 #'   `R/`, `tests/`, `inst/`, `vignettes/`, `data-raw/`, `demo/`, and `exec/`.
 #'
@@ -134,8 +134,8 @@ lint_impl_ <- function(linters, lint_cache, filename, source_expressions) {
   lints
 }
 
-#' @param path For the base directory of the project (for `lint_dir()`) or
-#'   package (for `lint_package()`).
+#' @param path Character vector of directories (for `lint_dir()`) or the single
+#'   base directory of the package (for `lint_package()`).
 #' @param relative_path if `TRUE`, file paths are printed using their path relative to the base directory.
 #'   If `FALSE`, use the full absolute path.
 #' @param exclusions exclusions for [exclude()], relative to the package path.
@@ -169,78 +169,197 @@ lint_dir <- function(path = ".", ...,
                      show_progress = NULL) {
   check_dots(...names(), c("lint", "exclude", "parse_exclusions"))
 
-  if (isTRUE(parse_settings)) {
-    read_settings(path)
-    on.exit(reset_settings(), add = TRUE)
-
-    exclusions <- c(exclusions, settings$exclusions)
-  }
-
-  if (is.null(show_progress)) show_progress <- interactive() && !identical(Sys.getenv("TESTTHAT"), "true")
-
-  exclusions <- normalize_exclusions(
-    exclusions,
-    root = path,
-    pattern = pattern
-  )
-
-  # normalize_path ensures names(exclusions) and files have the same names for the same files.
-  # It also ensures all paths have forward slash
-  # Otherwise on windows, files might incorrectly not be excluded in to_exclude
-  files <- normalize_path(dir(
-    path,
-    pattern = pattern,
-    recursive = TRUE,
-    full.names = TRUE
-  ))
-
-  # Remove fully ignored files to avoid reading & parsing
-  files <- drop_excluded(files, exclusions)
-
-  if (length(files) == 0L) {
+  if (length(path) == 0L) {
     lints <- list()
     class(lints) <- "lints"
     return(lints)
   }
 
-  if (isTRUE(show_progress)) {
-    # nocov start. Only displays after >=2 seconds;
-    #   we get ample testing interactively, so don't slow down tests just for coverage.
-    lints <- lapply(
-      # NB: This cli API is experimental (https://github.com/r-lib/cli/issues/709)
-      cli::cli_progress_along(files, name = "Running linters"),
-      function(idx) {
-        lint(files[idx], ..., parse_settings = FALSE, exclusions = exclusions)
-      }
-    )
-    # nocov end
-  } else {
-    lints <- lapply(
-      files,
-      function(file) { # nolint: unnecessary_lambda_linter.
-        lint(file, ..., parse_settings = FALSE, exclusions = exclusions)
-      }
-    )
+  if (is.null(show_progress)) show_progress <- interactive() && !identical(Sys.getenv("TESTTHAT"), "true")
+
+  if (isTRUE(parse_settings)) {
+    on.exit(reset_settings(), add = TRUE)
   }
 
+  plan <- collect_dir_files(
+    path = path,
+    exclusions = exclusions,
+    pattern = pattern,
+    parse_settings = isTRUE(parse_settings),
+    call = environment()
+  )
+
+  if (length(plan$files) == 0L) {
+    lints <- list()
+    class(lints) <- "lints"
+    return(lints)
+  }
+
+  lints <- run_dir_lints(plan, show_progress = isTRUE(show_progress), ...)
   lints <- flatten_lints(lints)
   lints <- reorder_lints(lints)
 
   if (relative_path) {
-    path <- normalize_path(path, mustWork = FALSE)
-    lints[] <- lapply(
-      lints,
-      function(x) {
-        x$filename <- re_substitutes(x$filename, rex(path, one_of("/", "\\")), "")
-        x
-      }
-    )
-    attr(lints, "path") <- path
+    lints <- relativize_lint_paths(lints, path)
   }
 
   class(lints) <- "lints"
 
   lints
+}
+
+collect_dir_files <- function(path, exclusions, pattern, parse_settings, call = parent.frame()) {
+  loaded_configs <- list()
+  current_cfg_key <- NULL
+  batches <- list()
+  all_files <- character()
+  file_batch_idx <- integer()
+
+  for (p in path) {
+    cfg_key <- "cfg:"
+    if (parse_settings) {
+      cfg_key <- paste0("cfg:", find_config(p) %||% "", "\n", find_default_encoding(p) %||% "")
+      if (!cfg_key %in% names(loaded_configs)) {
+        read_settings(p, call = call)
+        loaded_configs[[cfg_key]] <- as.list(settings, all.names = TRUE)
+      } else if (!identical(cfg_key, current_cfg_key)) {
+        list2env(loaded_configs[[cfg_key]], envir = settings)
+      }
+      current_cfg_key <- cfg_key
+      dir_exclusions <- c(exclusions, settings$exclusions)
+    } else {
+      dir_exclusions <- exclusions
+    }
+
+    dir_exclusions <- normalize_exclusions(dir_exclusions, root = p, pattern = pattern)
+    dir_files <- normalize_path(dir(
+      p,
+      pattern = pattern,
+      recursive = TRUE,
+      full.names = TRUE
+    ))
+    dir_files <- drop_excluded(dir_files, dir_exclusions)
+    dir_files <- setdiff(dir_files, all_files)
+
+    if (length(dir_files) > 0L) {
+      batch_id <- length(batches) + 1L
+      batches[[batch_id]] <- list(exclusions = dir_exclusions, cfg_key = cfg_key)
+      all_files <- c(all_files, dir_files)
+      file_batch_idx <- c(file_batch_idx, rep(batch_id, length(dir_files)))
+    }
+  }
+
+  list(
+    files = all_files,
+    file_batch_idx = file_batch_idx,
+    batches = batches,
+    loaded_configs = loaded_configs,
+    current_cfg_key = current_cfg_key,
+    parse_settings = parse_settings
+  )
+}
+
+run_dir_lints <- function(plan, show_progress, ...) {
+  state <- new.env(parent = emptyenv())
+  state$cfg_key <- plan$current_cfg_key
+
+  lint_one <- function(idx) {
+    batch <- plan$batches[[plan$file_batch_idx[idx]]]
+    if (plan$parse_settings && !identical(batch$cfg_key, state$cfg_key)) {
+      list2env(plan$loaded_configs[[batch$cfg_key]], envir = settings)
+      state$cfg_key <- batch$cfg_key
+    }
+    lint(plan$files[idx], ..., parse_settings = FALSE, exclusions = batch$exclusions)
+  }
+
+  if (show_progress) {
+    # nocov start. Only displays after >=2 seconds;
+    #   we get ample testing interactively, so don't slow down tests just for coverage.
+    lapply(
+      # NB: This cli API is experimental (https://github.com/r-lib/cli/issues/709)
+      cli::cli_progress_along(plan$files, name = "Running linters"),
+      lint_one
+    )
+    # nocov end
+  } else {
+    lapply(seq_along(plan$files), lint_one)
+  }
+}
+
+relativize_lint_paths <- function(lints, path) {
+  # Filter to existing directories so normalize_path() resolves symlinks and
+  # Windows short paths consistently across all inputs.
+  base_path <- common_path(normalize_path(path[dir.exists(path)], mustWork = FALSE))
+  if (is.null(base_path)) {
+    return(lints)
+  }
+
+  prefix_regex <- if (endsWith(base_path, "/")) {
+    rex(start, base_path)
+  } else {
+    rex(start, base_path, one_of("/", "\\"))
+  }
+
+  lints[] <- lapply(
+    lints,
+    function(x) {
+      x$filename <- re_substitutes(x$filename, prefix_regex, "")
+      x
+    }
+  )
+  attr(lints, "path") <- base_path
+  lints
+}
+
+common_path <- function(paths) {
+  paths <- unique(paths[!is.na(paths) & nzchar(paths)])
+  if (length(paths) <= 1L) {
+    return(if (length(paths) == 1L) paths)
+  }
+
+  common <- common_prefix_parts(strsplit(paths, "/", fixed = TRUE))
+  if (length(common) == 0L || !has_valid_unc_prefix(common, paths)) {
+    return(NULL)
+  }
+  if (identical(common, "")) {
+    return("/")
+  }
+  res <- paste(common, collapse = "/")
+  if (grepl("^[A-Za-z]:$", res)) paste0(res, "/") else res
+}
+
+has_valid_unc_prefix <- function(common, paths) {
+  slash_unc <- startsWith(paths, "//")
+  backslash_unc <- startsWith(paths, "\\\\")
+  if (any(slash_unc) || any(backslash_unc)) {
+    return(valid_unc_parts(common, slash_unc, backslash_unc))
+  }
+  TRUE
+}
+
+valid_unc_parts <- function(common, slash_unc, backslash_unc) {
+  if (all(slash_unc)) {
+    return(length(common) >= 4L && all(nzchar(common[c(3L, 4L)])))
+  }
+  if (all(backslash_unc)) {
+    return(length(common) >= 2L && all(nzchar(common[c(1L, 2L)])))
+  }
+  FALSE
+}
+
+common_prefix_parts <- function(parts) {
+  min_len <- min(lengths(parts))
+  if (min_len == 0L) {
+    return(character())
+  }
+  ref <- parts[[1L]][seq_len(min_len)]
+  same <- vapply(
+    seq_len(min_len),
+    \(ii) all(vapply(parts, `[[`, character(1L), ii) == ref[ii]),
+    logical(1L)
+  )
+  prefix_len <- match(FALSE, same, nomatch = min_len + 1L) - 1L
+  ref[seq_len(prefix_len)]
 }
 
 drop_excluded <- function(files, exclusions) {
