@@ -14,7 +14,7 @@ normalize_exclusions(x, root = getwd(), pattern = NULL)
 \item A named list of named lists specifying linters and lines to be excluded for the linters per file.
 }}
 
-\item{root}{Base directory for relative filename resolution.}
+\item{root}{Character vector of base directories for relative filename resolution.}
 
 \item{pattern}{If non-NULL, only exclude files in excluded directories if they match
 \code{pattern}. Passed to \code{\link[=list.files]{list.files()}} if a directory is excluded.}

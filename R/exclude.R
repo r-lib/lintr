@@ -232,7 +232,7 @@ add_exclusions <- function(exclusions, lines, linters_string, exclude_linter_sep
 #'  - A character vector of filenames or directories relative to `root`. Interpreted as globs, see [Sys.glob()].
 #'  - A named list of integers specifying lines to be excluded per file
 #'  - A named list of named lists specifying linters and lines to be excluded for the linters per file.
-#' @param root Base directory for relative filename resolution.
+#' @param root Character vector of base directories for relative filename resolution.
 #' @param pattern If non-NULL, only exclude files in excluded directories if they match
 #'   `pattern`. Passed to [list.files()] if a directory is excluded.
 #'
@@ -251,13 +251,70 @@ normalize_exclusions <- function(x,
     return(list())
   }
 
-  x <- as.list(x)
+  x <- validate_and_coerce_exclusions(as.list(x))
+
+  paths <- names(x)
+  rel_path <- !is_fs_absolute_path(paths)
+  if (any(rel_path)) {
+    roots <- unique(root)
+    times <- ifelse(rel_path, length(roots), 1L)
+    x <- rep(x, times)
+    paths <- rep(paths, times)
+    rel_path <- rep(rel_path, times)
+    paths[rel_path] <- join_path(rep_len(roots, sum(rel_path)), paths[rel_path])
+    names(x) <- paths
+  }
+
+  globbed_paths <- lapply(paths, Sys.glob)
+  n_files <- lengths(globbed_paths)
+  x <- rep(x, n_files)
+  paths <- unlist(globbed_paths)
+  names(x) <- paths
+
+  is_dir <- dir.exists(paths)
+  if (any(is_dir)) {
+    dirs <- names(x)[is_dir]
+    x <- x[!is_dir]
+    all_file_names <- unlist(lapply(
+      dirs,
+      function(dir) {
+        files <- list.files(dir, pattern = pattern, recursive = TRUE)
+        file.path(dir, files) # non-normalized relative paths
+      }
+    ))
+
+    # Only exclude file if there is no more specific exclusion already
+    all_file_names <- setdiff(all_file_names, names(x))
+
+    dir_exclusions <- rep_len(list(Inf), length(all_file_names))
+    names(dir_exclusions) <- all_file_names
+    x <- c(x, dir_exclusions)
+  }
+
+  paths <- names(x)
+  x <- x[file.exists(paths)] # remove exclusions for non-existing files
+  names(x) <- normalize_path(names(x)) # get full path for remaining files
+  x |>
+    remove_empty() |>
+    remove_file_duplicates() |>
+    remove_linter_duplicates() |>
+    remove_line_duplicates()
+}
+
+validate_and_coerce_exclusions <- function(x) {
+  if (anyNA(names(x))) {
+    cli_abort(c(
+      i = "Exclusion names must not contain {.code NA}.",
+      x = "Items at the following indices have {.code NA} names: {.val {which(is.na(names(x)))}}."
+    ))
+  }
+
   unnamed <- !nzchar(names2(x))
   if (any(unnamed)) {
     bad <- vapply(
       seq_along(x),
       function(i) {
-        unnamed[i] && (!is.character(x[[i]]) || length(x[[i]]) != 1L)
+        unnamed[i] && (!is.character(x[[i]]) || length(x[[i]]) != 1L || is.na(x[[i]]))
       },
       logical(1L)
     )
@@ -292,48 +349,44 @@ normalize_exclusions <- function(x,
     x[full_line_exclusions] <- lapply(x[full_line_exclusions], list)
   }
 
-  paths <- names(x)
-  rel_path <- !is_absolute_path(paths)
-  paths[rel_path] <- file.path(root, paths[rel_path])
+  x
+}
 
-  globbed_paths <- lapply(paths, Sys.glob)
-  n_files <- lengths(globbed_paths)
-  x <- rep(x, n_files)
-  paths <- unlist(globbed_paths)
-  names(x) <- paths
+root_prefix_regex <- "^(?://(?!/)|[A-Za-z]:/|/+)"
 
-  is_dir <- dir.exists(paths)
-  if (any(is_dir)) {
-    dirs <- names(x)[is_dir]
-    x <- x[!is_dir]
-    all_file_names <- unlist(lapply(
-      dirs,
-      function(dir) {
-        files <- list.files(
-          path = dir,
-          pattern = pattern,
-          recursive = TRUE
-        )
-        file.path(dir, files) # non-normalized relative paths
-      }
-    ))
+has_glob_meta <- function(x) {
+  grepl("[*?[]", x, perl = TRUE)
+}
 
-    # Only exclude file if there is no more specific exclusion already
-    all_file_names <- setdiff(all_file_names, names(x))
+is_rooted_path <- function(path) {
+  grepl(root_prefix_regex, path, perl = TRUE)
+}
 
-    dir_exclusions <- rep_len(list(Inf), length(all_file_names))
-    names(dir_exclusions) <- all_file_names
-    x <- c(x, dir_exclusions)
+join_path <- function(base, tail) {
+  sep <- ifelse(endsWith(base, "/"), "", "/")
+  paste0(base, sep, tail)
+}
+
+is_tilde_path <- function(path) {
+  if (!startsWith(path, "~")) {
+    return(FALSE)
   }
+  tilde_head <- sub("/.*$", "", path)
+  # On Windows, R_ExpandFileName() expands '~' + any non-alpha char (e.g. '~*.R', '~1.R');
+  # only allow exact '~' on Windows, and never treat wildcard tilde heads as absolute.
+  if (has_glob_meta(tilde_head) || (.Platform$OS.type == "windows" && tilde_head != "~")) {
+    return(FALSE)
+  }
+  !identical(gsub("\\", "/", path.expand(tilde_head), fixed = TRUE), tilde_head)
+}
 
-  paths <- names(x)
-  x <- x[file.exists(paths)] # remove exclusions for non-existing files
-  names(x) <- normalize_path(names(x)) # get full path for remaining files
-  x |>
-    remove_empty() |>
-    remove_file_duplicates() |>
-    remove_linter_duplicates() |>
-    remove_line_duplicates()
+is_fs_absolute_path <- function(path) {
+  vapply(
+    gsub("\\", "/", path, fixed = TRUE),
+    \(p) is_tilde_path(p) || is_rooted_path(p),
+    logical(1L),
+    USE.NAMES = FALSE
+  )
 }
 
 # Combines file exclusions for identical files.
