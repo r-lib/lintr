@@ -1,5 +1,9 @@
 # lintr (in development)
 
+## Deprecations & breaking changes
+
+* Arguments `exclude_operators=` and `allow_multiple_spaces=` to `infix_spaces_linter()` are deprecated in favor of the new `overrides=` and `default_style=` arguments (#3127, @adityaruplaha). Use `overrides = list(any = <operators>)` instead of `exclude_operators = <operators>`, and `default_style = "one"` instead of `allow_multiple_spaces = FALSE`. Positional usage of the deprecated arguments, like `infix_spaces_linter("+")` or `infix_spaces_linter(NULL, FALSE)`, of which we found zero cases on GitHub, is now an error, to allow `default_style=` and `overrides=` to be positionally first. See below about the new arguments.
+
 ## Bug fixes
 
 * `get_source_expressions()`:
@@ -47,6 +51,7 @@
 
 ### Linter improvements
 
+* `infix_spaces_linter()` can enforce a different spacing style per operator with the new `default_style=` and `overrides=` arguments (#3127, @adityaruplaha). `default_style=` applies to all operators not in `overrides=`, and is either `"one_or_more"` (at least one space on each side, the default) or `"one"` (exactly one). `overrides=` is a named list that sets the style of specific operators, which can also be `"none"` (no spaces) or `"any"` (not linted). For example, `overrides = list(none = c("EQ_SUB", "EQ_FORMALS"))` requires `foo(x=1)` and `function(x=1)`, as in the Bioconductor style guide.
 * `class_equals_linter()` blocks checking class membership with `is.element(cls, class(obj))` or `is.element(class(obj), cls)`, matching existing behavior for `class(obj) %in% cls` (#2849, @MichaelChirico).
 * `sprintf_linter()` lints `sprintf()` and `gettextf()` calls with zero or one argument (#2980, @MichaelChirico).
 * `fixed_regex_linter()` encourages using the recent (R 4.6.0) `fixed = TRUE` arguments to `list.files()` and `dir()` (#3003, @MichaelChirico). To avoid depending on a recent R version, the rule for `list.files()` and `dir()` can be disabled by setting `check_file_listing = FALSE`.
