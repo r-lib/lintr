@@ -266,20 +266,18 @@ normalize_exclusions <- function(x, root = getwd()) {
 
 compile_exclusions_list <- function(x, root) {
   raw_paths <- names(x)
-  is_abs <- is_fs_absolute_path(raw_paths)
-  norm_roots <- NULL
-  if (!all(is_abs)) {
+  rel_path <- !is_fs_absolute_path(raw_paths)
+  entry_roots <- vector("list", length(x))
+  if (any(rel_path)) {
     norm_roots <- unique(vapply(root, normalize_existing_prefix, character(1L), USE.NAMES = FALSE))
+    times <- ifelse(rel_path, length(norm_roots), 1L)
+    raw_paths <- rep(raw_paths, times)
+    x <- rep(x, times)
+    entry_roots <- rep(entry_roots, times)
+    rel_path <- rep(rel_path, times)
+    entry_roots[rel_path] <- rep_len(as.list(norm_roots), sum(rel_path))
   }
-
-  unlist(
-    lapply(seq_along(x), function(i) {
-      entry_roots <- if (is_abs[i]) list(NULL) else as.list(norm_roots)
-      lapply(entry_roots, \(r) compile_exclusion_rule(raw_paths[i], x[[i]], norm_root = r))
-    }),
-    recursive = FALSE,
-    use.names = FALSE
-  )
+  unname(Map(compile_exclusion_rule, raw_paths, x, norm_root = entry_roots))
 }
 
 new_exclusions <- function(rules) {
