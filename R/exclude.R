@@ -31,7 +31,9 @@
 #'   "",
 #'   "   Note also that:",
 #'   "   1. All paths are interpreted as globs ([Sys.glob()]), so that e.g. `*` does pattern expansion.",
-#'   "   2. For `exclusions` provided _via_ a config file, all paths are taken as",
+#'   "   2. Directory paths apply to all files beneath them, including for linter-specific or line-specific",
+#'   "      exclusions. When multiple exclusion rules match the same file, their exclusions are unioned.",
+#'   "   3. For `exclusions` provided _via_ a config file, all paths are taken as",
 #'   "      relative _to the config file itself_, not the path where `lint()` is run.",
 #'   NULL
 #' )
@@ -273,21 +275,17 @@ normalize_exclusions <- function(x,
 
   is_dir <- dir.exists(paths)
   if (any(is_dir)) {
-    dirs <- names(x)[is_dir]
+    dir_entries <- x[is_dir]
     x <- x[!is_dir]
-    all_file_names <- unlist(lapply(
-      dirs,
+    dir_files <- lapply(
+      names(dir_entries),
       function(dir) {
         files <- list.files(dir, pattern = pattern, recursive = TRUE)
-        file.path(dir, files) # non-normalized relative paths
+        if (length(files) > 0L) file.path(dir, files) else character()
       }
-    ))
-
-    # Only exclude file if there is no more specific exclusion already
-    all_file_names <- setdiff(all_file_names, names(x))
-
-    dir_exclusions <- rep_len(list(Inf), length(all_file_names))
-    names(dir_exclusions) <- all_file_names
+    )
+    dir_exclusions <- rep(dir_entries, lengths(dir_files))
+    names(dir_exclusions) <- unlist(dir_files, use.names = FALSE)
     x <- c(x, dir_exclusions)
   }
 

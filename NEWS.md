@@ -37,6 +37,7 @@
 * `xml_find_function_calls()` (in `get_source_expressions()`) now resolves replacement function calls (e.g. `foo(x) <- y` and `x@bar(y) <- z` are indexed as `"foo<-"` and `"bar<-"`, respectively; #3157, @MichaelChirico).
 * `use_lintr()` informs rather than errors when a configuration file already exists, continuing to update `.Rbuildignore` (#3057, @MichaelChirico).
 * `xml_nodes_to_lints()` (and by extension `make_linter_from_xpath()` and `make_linter_from_function_xpath()`) accepts a function in `lint_message` that takes the matched `xml` and returns the formatted message(s) (#3265, @MichaelChirico).
+* `exclusions` in config files and `lint()` / `lint_dir()` / `lint_package()` now preserve per-linter and per-line filters on directory paths instead of converting directory entries into full-file exclusions, and union all rules matching a given file (#2172, @MichaelChirico).
 
 ### New linters
 

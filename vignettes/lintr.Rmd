@@ -445,7 +445,7 @@ exclusions: list(
   )
 ```
 
-### Excluding directories completely
+### Excluding directories
 
 Entire directories are also recognized when supplied as strings in the `exclusions` key.
 For example, to exclude the `renv` folder from linting in a R project using `renv`, set
@@ -457,3 +457,10 @@ exclusions: list(
 ```
 
 This is particularly useful for projects which include external code in subdirectories.
+Per-linter exclusions can also target an entire directory:
+
+``` r
+exclusions: list(
+    "vignettes" = list(library_call_linter = Inf)
+  )
+```

@@ -386,3 +386,57 @@ test_that("filesystem absolute-path detection handles tilde filenames, colons, t
     expect_identical(res[[1L]]$filename, "/nonexistent_lintr_root_dir/a.R")
   })
 })
+
+test_that("directory exclusions preserve per-linter and per-line filters and union overlapping rules (#2172)", {
+  tmp <- withr::local_tempdir()
+  dir.create(file.path(tmp, "vignettes", "sub"), recursive = TRUE)
+  dir.create(file.path(tmp, "empty_dir"))
+  writeLines(c("x = 'a'", "y = 'b'"), file.path(tmp, "vignettes", "sub", "doc.R"))
+
+  linters <- list(assignment_linter(), quotes_linter())
+
+  # Per-linter directory exclusion only suppresses the specified linter
+  res_linter <- lint_dir(
+    tmp,
+    linters = linters,
+    exclusions = list(vignettes = list(assignment_linter = Inf), "empty_dir"),
+    parse_settings = FALSE
+  )
+  expect_length(res_linter, 2L)
+  expect_identical(vapply(res_linter, `[[`, character(1L), "linter"), c("quotes_linter", "quotes_linter"))
+
+  # Per-line directory exclusion only suppresses the specified line numbers
+  res_line <- lint_dir(
+    tmp,
+    linters = assignment_linter(),
+    exclusions = list(vignettes = 1L),
+    parse_settings = FALSE
+  )
+  expect_length(res_line, 1L)
+  expect_identical(res_line[[1L]]$line_number, 2L)
+
+  # Overlapping directory and file rules are unioned rather than dropping the directory rule
+  res_union <- lint_dir(
+    tmp,
+    linters = linters,
+    exclusions = list(
+      vignettes = list(assignment_linter = Inf),
+      "vignettes/sub/doc.R" = list(quotes_linter = 1L)
+    ),
+    parse_settings = FALSE
+  )
+  expect_length(res_union, 1L)
+  expect_identical(res_union[[1L]]$linter, "quotes_linter")
+  expect_identical(res_union[[1L]]$line_number, 2L)
+
+  # Full directory exclusion plus specific file rule excludes the entire file
+  expect_length(
+    lint_dir(
+      tmp,
+      linters = linters,
+      exclusions = list("vignettes", "vignettes/sub/doc.R" = 1L),
+      parse_settings = FALSE
+    ),
+    0L
+  )
+})
