@@ -69,7 +69,9 @@ lint <- function(filename, linters = NULL, ..., cache = FALSE, parse_settings = 
     close(con)
   }
 
+  logical_filename <- if (!needs_tempfile) canonicalize_logical_path(filename)
   filename <- normalize_path(filename, mustWork = !inline_data) # to ensure a unique file in cache
+  logical_filenames <- make_logical_filename_map(logical_filename, filename)
   source_expressions <- get_source_expressions(filename, lines)
 
   linters <- define_linters(linters)
@@ -81,7 +83,13 @@ lint <- function(filename, linters = NULL, ..., cache = FALSE, parse_settings = 
   lint_obj <- define_cache_key(lines)
   lints <- retrieve_file(lint_cache, lint_obj, linters)
   if (!is.null(lints)) {
-    return(exclude(lints, lines = lines, linter_names = names(linters), ...))
+    return(exclude(
+      lints,
+      lines = lines,
+      linter_names = names(linters),
+      logical_filenames = logical_filenames,
+      ...
+    ))
   }
 
   lints <- lint_impl_(linters, lint_cache, filename, source_expressions)
@@ -96,7 +104,13 @@ lint <- function(filename, linters = NULL, ..., cache = FALSE, parse_settings = 
   cache_file(lint_cache, lint_obj, linters, lints)
   save_cache(lint_cache, filename, cache_path)
 
-  res <- exclude(lints, lines = lines, linter_names = names(linters), ...)
+  res <- exclude(
+    lints,
+    lines = lines,
+    linter_names = names(linters),
+    logical_filenames = logical_filenames,
+    ...
+  )
 
   # simplify filename if inline
   zap_temp_filename(res, needs_tempfile)
@@ -107,6 +121,15 @@ resolve_virtual_filename <- function(filename) {
     return(join_path(getwd(), filename))
   }
   filename
+}
+
+make_logical_filename_map <- function(logical_filename, filename) {
+  if (is.null(logical_filename) || identical(logical_filename, filename)) {
+    return(NULL)
+  }
+  res <- list(symlink_path_candidates(logical_filename))
+  names(res) <- filename
+  res
 }
 
 lint_impl_ <- function(linters, lint_cache, filename, source_expressions) {
@@ -176,35 +199,42 @@ lint_dir <- function(path = ".", ...,
                      pattern = "(?i)[.](r|rmd|qmd|rnw|rhtml|rrst|rtex|rtxt)$",
                      parse_settings = TRUE,
                      show_progress = NULL) {
-  check_dots(...names(), c("lint", "exclude", "parse_exclusions"))
+  lint_dir_(
+    path = path, ...,
+    relative_path = relative_path,
+    exclusions = exclusions,
+    pattern = pattern,
+    parse_settings = parse_settings,
+    show_progress = show_progress
+  )
+}
 
+lint_dir_ <- function(path = ".", ...,
+                      relative_path = TRUE,
+                      exclusions = list("renv", "packrat"),
+                      pattern = "(?i)[.](r|rmd|qmd|rnw|rhtml|rrst|rtex|rtxt)$",
+                      parse_settings = TRUE,
+                      show_progress = NULL,
+                      logical_bases = NULL) {
+  check_dots(...names(), c("lint", "exclude", "parse_exclusions"), ref_help = "lint_dir")
+
+  config_exclusions <- NULL
   if (isTRUE(parse_settings)) {
     read_settings(path)
     on.exit(reset_settings(), add = TRUE)
-
-    exclusions <- c(exclusions, settings$exclusions)
+    config_exclusions <- settings$exclusions
   }
 
   if (is.null(show_progress)) show_progress <- interactive() && !identical(Sys.getenv("TESTTHAT"), "true")
 
-  exclusions <- normalize_exclusions(
-    exclusions,
-    root = path,
-    pattern = pattern
-  )
+  exclusions <- combine_exclusions(exclusions, root = path, existing = config_exclusions)
 
-  # normalize_path ensures names(exclusions) and files have the same names for the same files.
-  # It also ensures all paths have forward slash
-  # Otherwise on windows, files might incorrectly not be excluded in to_exclude
-  files <- normalize_path(dir(
-    path,
-    pattern = pattern,
-    recursive = TRUE,
-    full.names = TRUE
-  ))
+  # Retain both normalized physical paths and logical paths beneath `path` so
+  # exclusions match symlinked files and directories (such as renv/library/).
+  dir_files <- list_dir_files(path, pattern, logical_bases = logical_bases)
 
   # Remove fully ignored files to avoid reading & parsing
-  files <- drop_excluded(files, exclusions)
+  files <- drop_excluded(dir_files$resolved, exclusions, dir_files$logical)
 
   if (length(files) == 0L) {
     lints <- list()
@@ -252,13 +282,44 @@ lint_dir <- function(path = ".", ...,
   lints
 }
 
-drop_excluded <- function(files, exclusions) {
-  to_exclude <- vapply(
-    files,
-    \(file) file %in% names(exclusions) && is_excluded_file(exclusions[[file]]),
-    logical(1L)
+list_dir_files <- function(paths, pattern, logical_bases = NULL) {
+  resolved_paths <- vector("list", length(paths))
+  logical_paths <- vector("list", length(paths))
+  for (i in seq_along(paths)) {
+    p <- paths[i]
+    rel <- dir(p, pattern = pattern, recursive = TRUE, full.names = FALSE)
+    if (length(rel) == 0L) {
+      next
+    }
+    base_p <- if (is.null(logical_bases)) normalize_existing_prefix(p) else logical_bases[i]
+    logical_paths[[i]] <- join_path(base_p, gsub("\\", "/", rel, fixed = TRUE))
+    resolved_paths[[i]] <- normalize_path(file.path(p, rel), mustWork = FALSE)
+  }
+  list(
+    resolved = unlist(resolved_paths, use.names = FALSE) %||% character(),
+    logical = unlist(logical_paths, use.names = FALSE) %||% character()
   )
-  files[!to_exclude]
+}
+
+drop_excluded <- function(files, exclusions, logical_files) {
+  if (length(files) == 0L || length(exclusions) == 0L) {
+    return(logical_files)
+  }
+  full_rules <- exclusions[vapply(exclusions, \(rule) is_excluded_file(rule$value), logical(1L))]
+  if (length(full_rules) == 0L) {
+    return(logical_files)
+  }
+  ignore_case <- .Platform$OS.type == "windows"
+  diff_idx <- which(logical_files != files)
+  to_exclude <- logical(length(files))
+  for (rule in full_rules) {
+    to_exclude <- to_exclude | match_rule_paths(rule, files, ignore_case = ignore_case)
+    if (length(diff_idx) > 0L) {
+      to_exclude[diff_idx] <- to_exclude[diff_idx] |
+        match_rule_paths(rule, logical_files[diff_idx], ignore_case = ignore_case)
+    }
+  }
+  logical_files[!to_exclude]
 }
 
 #' @examples
@@ -297,17 +358,18 @@ lint_package <- function(path = ".", ...,
     on.exit(reset_settings(), add = TRUE)
   }
 
-  exclusions <- normalize_exclusions(
-    c(exclusions, settings$exclusions),
-    root = pkg_path
-  )
+  exclusions <- combine_exclusions(exclusions, root = pkg_path, existing = settings$exclusions)
 
-  r_directories <- file.path(pkg_path, c("R", "tests", "inst", "vignettes", "data-raw", "demo", "exec"))
-  lints <- lint_dir(r_directories,
+  subdirs <- c("R", "tests", "inst", "vignettes", "data-raw", "demo", "exec")
+  r_directories <- file.path(pkg_path, subdirs)
+  logical_bases <- join_path(normalize_existing_prefix(pkg_path), subdirs)
+  lints <- lint_dir_(
+    r_directories,
     relative_path = FALSE,
     exclusions = exclusions,
     parse_settings = FALSE,
     show_progress = show_progress,
+    logical_bases = logical_bases,
     ...
   )
 

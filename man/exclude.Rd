@@ -4,7 +4,13 @@
 \alias{exclude}
 \title{Exclude lines or files from linting}
 \usage{
-exclude(lints, exclusions = settings$exclusions, linter_names = NULL, ...)
+exclude(
+  lints,
+  exclusions = settings$exclusions,
+  linter_names = NULL,
+  logical_filenames = NULL,
+  ...
+)
 }
 \arguments{
 \item{lints}{that need to be filtered.}
@@ -12,6 +18,9 @@ exclude(lints, exclusions = settings$exclusions, linter_names = NULL, ...)
 \item{exclusions}{manually specified exclusions}
 
 \item{linter_names}{character vector of names of the active linters, used for parsing inline exclusions.}
+
+\item{logical_filenames}{Optional named list mapping normalized filenames to character vectors of
+candidate logical (pre-symlink) paths.}
 
 \item{...}{additional arguments passed to \code{\link[=parse_exclusions]{parse_exclusions()}}}
 }
@@ -43,9 +52,13 @@ a character vector of files to exclude or a vector of lines to exclude.
 
 Note also that:
 \enumerate{
-\item All paths are interpreted as globs (\code{\link[=Sys.glob]{Sys.glob()}}), so that e.g. \code{*} does pattern expansion.
-\item Directory paths apply to all files beneath them, including for linter-specific or line-specific
-exclusions. When multiple exclusion rules match the same file, their exclusions are unioned.
+\item Paths support glob patterns: \code{*} matches within a single path segment, \verb{?} matches a single character
+within a path segment, \verb{[...]} matches character classes, and \verb{**} matches zero or more directories
+recursively. Patterns are anchored to the config file directory (or the package root / \code{path} /
+working directory when supplied directly).
+\item Directory paths (and globs matching directories) apply to all files beneath them, including for
+linter-specific or line-specific exclusions. When multiple exclusion rules match the same file,
+their exclusions are unioned.
 \item For \code{exclusions} provided \emph{via} a config file, all paths are taken as
 relative \emph{to the config file itself}, not the path where \code{lint()} is run.
 }
