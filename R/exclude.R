@@ -278,11 +278,7 @@ normalize_exclusions <- function(x,
     all_file_names <- unlist(lapply(
       dirs,
       function(dir) {
-        files <- list.files(
-          path = dir,
-          pattern = pattern,
-          recursive = TRUE
-        )
+        files <- list.files(dir, pattern = pattern, recursive = TRUE)
         file.path(dir, files) # non-normalized relative paths
       }
     ))
